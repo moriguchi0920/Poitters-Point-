@@ -14,6 +14,7 @@
 
 #include <Game/Object/PoittersPoint_Player.h>
 #include <Game/Object/PoittersPoint_Camera.h>
+#include <Game/System/PoittersPoint_CharacterData.h>
 
 namespace PoittersPoint {
 //! @brief 初期化
@@ -45,15 +46,23 @@ bool PoittersPoint_CharacterSelect::Init()
     }
 
     // プレイヤー生成
+    // モデルと待機アニメーションはキャラクターのデータ(PoittersPoint_CharacterData.cpp)から取る
+    // @todo 選択中のキャラクターに合わせて表示を切り替える (ToDo A6)
+    const auto& data = GetCharacterData(CharacterType::Knight);
+
     auto player = Scene::Object::Create<Object>("Player");
     player->SetTranslate({-15.0f, -7.0f, 0.0f});         // 画面中央に配置
     player->SetRotationAxisXYZ({0.0f, -20.0f, 0.0f});    // 手前(カメラ方向)を向かせる
-    player->AddComponent<ComponentModel>("data/Game/Models/Player/Player.mv1");
+    player->AddComponent<ComponentModel>(data.model_path_);
     if(auto model = player->GetComponent<ComponentModel>()) {
-        model->SetAnimation({
-            {"idle", "data/Game/Models/Player/Anims/Idle.mv1", 1, 1.0f},
-        });
-        model->SetScaleAxisXYZ({0.09f, 0.09f, 0.09f});
+        // 表示に使うのは待機アニメーションだけ
+        std::vector<Animation::Desc> idle_anims;
+        for(const auto& anim : data.anims_) {
+            if(anim.name_ == "idle")
+                idle_anims.push_back(anim);
+        }
+        model->SetAnimation(idle_anims);
+        model->SetScaleAxisXYZ({0.09f, 0.09f, 0.09f});    // セレクト画面での表示の大きさ
 
         model->PlayAnimation("idle", true);
     }

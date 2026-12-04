@@ -74,24 +74,9 @@ bool PoittersPoint_Stage::Init()
     }
 #endif
 #if 1    //プレイヤー作成
-    CharacterData playerdata("data/Game/Models/Player/Player.mv1",
-                             {
-                                 {      "idle",        "data/Game/Models/Player/Anims/Idle.mv1", 1, 1.0f}, // Idle
-                                 {      "walk",        "data/Game/Models/Player/Anims/Walk.mv1", 1, 1.0f}, // Walk
-                                 {     "throw",  "data/Game/Models/Player/Anims/HandsThrow.mv1", 1, 1.0f}, // Throw
-                                 {"throw_fast",   "data/Game/Models/Player/Anims/ThrowFast.mv1", 1, 1.5f}, // ThrowFast
-                                 {   "lift up", "data/Game/Models/Player/Anims/HandsLiftup.mv1", 1, 1.0f}, // liftup
-                                 { "grab idle",    "data/Game/Models/Player/Anims/GrabIdle.mv1", 1, 1.0f}, // GrabIdle
-                                 { "grab walk",    "data/Game/Models/Player/Anims/GrabWalk.mv1", 1, 1.0f}, // GrabWalk
-                                 {      "jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // Jump
-                                 { "grab jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // GrabJump
-    },
-                             {0.11f, 0.11f, 0.11f},
-                             0.3f,
-                             1.0f,
-                             1.0f);
-    auto          player = Scene::Object::Create<Player>();
-    player->SetCharacterStatus(playerdata);
+    // キャラクターのデータ(モデル・性能)は PoittersPoint_CharacterData.cpp にまとめてある
+    // @todo キャラクターセレクトで選んだキャラクターを使う (ToDo A6)
+    auto player = Player::Spawn(CharacterType::Knight, "", {0.0f, 8.0f, 0.0f});
     // プレイヤー入力用のステートマシンをここで付与する(Player::Initでは付与しない)
     player->AddComponent<ComponentPlayerState>();
     // 勝敗判定のために操作プレイヤーを覚えておく
@@ -456,31 +441,10 @@ void PoittersPoint_Stage::LateDraw()
     SetFontSize(16);
 }
 
-void PoittersPoint_Stage::createCPU(const float3& position)
+void PoittersPoint_Stage::createCPU(const float3& position, CharacterType type)
 {
-    CharacterData cpu_data("data/Game/Models/Player/Player.mv1",
-                           {
-                               {      "idle",        "data/Game/Models/Player/Anims/Idle.mv1", 1, 1.0f}, // Idle
-                               {      "walk",        "data/Game/Models/Player/Anims/Walk.mv1", 1, 1.0f}, // Walk
-                               {     "throw",  "data/Game/Models/Player/Anims/HandsThrow.mv1", 1, 1.0f}, // Throw
-                               {"throw_fast",   "data/Game/Models/Player/Anims/ThrowFast.mv1", 1, 1.5f}, // ThrowFast
-                               {   "lift up", "data/Game/Models/Player/Anims/HandsLiftup.mv1", 1, 1.0f}, // liftup
-                               { "grab idle",    "data/Game/Models/Player/Anims/GrabIdle.mv1", 1, 1.0f}, // GrabIdle
-                               { "grab walk",    "data/Game/Models/Player/Anims/GrabWalk.mv1", 1, 1.0f}, // GrabWalk
-                               {      "jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // Jump
-                               { "grab jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // GrabJump
-    },
-                           {0.11f, 0.11f, 0.11f},
-                           0.3f,
-                           1.0f,
-                           1.0f);
-
     cpu_count_++;
-    auto cpu_character = Scene::Object::Create<Player>();
-    cpu_character->SetName("CPU" + std::to_string(cpu_count_));
-    cpu_character->SetCharacterStatus(cpu_data);
-    // 物理ボディを持つので SetTranslate ではなく Warp で位置を変える
-    PhysicsHelper::Warp(cpu_character.get(), position);
+    auto cpu_character = Player::Spawn(type, "CPU" + std::to_string(cpu_count_), position);
     // CPU用のステートマシンをここで付与する(Player::Initでは付与しない)
     cpu_character->AddComponent<ComponentCPUState>();
 }
