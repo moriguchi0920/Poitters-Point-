@@ -5,6 +5,7 @@
 //---------------------------------------------------------------------------
 #include <System/Scene.h>
 #include "Game/System/PoittersPoint_Timer.h"
+#include "Game/System/PoittersPoint_CharacterData.h"
 
 namespace PoittersPoint {
 class Ground;
@@ -57,7 +58,8 @@ private:
 
     //! @brief CPUキャラクターを生成する
     //! @param position 出現位置
-    void createCPU(const float3& position);
+    //! @param type     キャラクターの種類 (@todo キャラクターセレクトの結果を使う ToDo A6)
+    void createCPU(const float3& position, CharacterType type = CharacterType::Knight);
 
     //! @brief (デバッグ用)CPUを1体倒す(HPを0にして脱落させる)
     void defeatCPU();
