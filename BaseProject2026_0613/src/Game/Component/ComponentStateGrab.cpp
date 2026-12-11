@@ -59,7 +59,16 @@ void ComponentStateGrab::GUI()
 
 void ComponentStateGrab::SetLiftTime(float time)
 {
-    lift_time_ = time;
+    lift_time_  = time;
+    lift_total_ = time;
+}
+
+float ComponentStateGrab::GetProgress() const
+{
+    if(finished_ || lift_total_ <= 0.0f) {
+        return 1.0f;
+    }
+    return std::clamp(1.0f - lift_time_ / lift_total_, 0.0f, 1.0f);
 }
 
 bool ComponentStateGrab::GetIsFinished()

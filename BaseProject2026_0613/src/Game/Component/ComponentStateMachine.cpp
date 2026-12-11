@@ -115,6 +115,19 @@ bool ComponentStateMachine::StartGrab()
     return true;
 }
 
+bool ComponentStateMachine::CanStartGrab() const
+{
+    if(IsBusy())
+        return false;
+
+    auto target = grab_candidate_.lock();
+    if(!target)
+        return false;
+
+    auto grabbable = target->GetComponent<ComponentGrabbable>();
+    return grabbable && grabbable->CanBeGrabbed();
+}
+
 bool ComponentStateMachine::FinishGrab()
 {
     auto component_grab = GetOwner()->GetComponent<ComponentStateGrab>();
