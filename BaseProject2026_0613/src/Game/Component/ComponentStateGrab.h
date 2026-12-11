@@ -20,8 +20,12 @@ public:
 
     bool GetIsFinished();
 
+    //! @brief 持ち上げの進み具合 0.0(始めたばかり)〜1.0(持ち上げ終わり)。HUD の持ち上げゲージに使う
+    float GetProgress() const;
+
 private:
-    float lift_time_ = 1.0f;     //!< 持ち上げにかかる残り時間
+    float lift_time_  = 1.0f;    //!< 持ち上げにかかる残り時間
+    float lift_total_ = 1.0f;    //!< 持ち上げにかかる時間(SetLiftTime で設定した値)
     bool  finished_  = false;    //!< 持ち上げモーションが終わったか(未初期化だと即完了扱いになる)
     //--------------------------------------------------------------------
     //! @name Cereal処理

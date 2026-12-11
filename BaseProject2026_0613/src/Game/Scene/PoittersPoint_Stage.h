@@ -7,6 +7,7 @@
 #include "Game/System/PoittersPoint_Timer.h"
 #include "Game/System/PoittersPoint_CharacterData.h"
 #include "Game/System/PoittersPoint_HUD.h"
+#include "Game/System/PoittersPoint_MatchResult.h"
 
 #include <string>
 #include <vector>
@@ -14,30 +15,6 @@
 namespace PoittersPoint {
 class Ground;
 USING_PTR(Player);
-
-//! @brief 試合の結果(勝者の一覧)
-//! @details ゲームセット画面(ToDo A11)で勝者を表示するために使う。
-//!          シーンが変わるとキャラクターのオブジェクトは消えるので、表示に必要な値をコピーして持つ
-struct MatchResult
-{
-    //! @brief 決着の理由
-    enum class Reason
-    {
-        LastOne,    //!< 生存者が1人になった(最後の数人が同時に倒れた場合も含む)
-        TimeUp,     //!< 時間切れ(残り体力が一番多い人の勝ち)
-    };
-
-    //! @brief 勝者1人分の情報
-    struct Winner
-    {
-        std::string   label_;                                //!< 表示名("1P" / "CPU1" など)
-        CharacterType type_     = CharacterType::Knight;    //!< キャラクターの種類
-        bool          is_human_ = false;                     //!< 人間が操作していたか
-    };
-
-    Reason              reason_ = Reason::LastOne;    //!< 決着の理由
-    std::vector<Winner> winners_;                     //!< 勝者。同列1位なら複数人(仕様 Q1)
-};
 
 //-----------------------------------------------------------------------
 // BPでは
@@ -128,6 +105,7 @@ private:
     //---------------------------------------------------------------
     enum class GameState
     {
+        Countdown,    //!< 開始前のカウントダウン(3, 2, 1, GO!)。キャラクターは動けない
         Playing,     //!< 試合中
         Result,      //!< 勝敗が決まり、結果を表示中
         Finished,    //!< シーン切り替えを要求済み
@@ -135,6 +113,12 @@ private:
     GameState game_state_   = GameState::Playing;
     bool      is_win_       = false;    //!< 操作プレイヤーが勝者に入っているか(Clear / GameOver の切り替え用。A11 で1つの画面にまとめる)
     float     result_timer_ = 0.0f;     //!< 結果表示を始めてからの時間(秒)
+    float     countdown_    = 0.0f;     //!< 開始までの残り時間(秒)
+    float     play_time_    = 0.0f;     //!< 試合が始まってからの時間(秒。HUD の「GO!」表示に使う)
+
+    //! @brief キャラクターを動けなくする / 動けるようにする(開始前のカウントダウン用)
+    //! @details ステートマシンとステートを止める。カウントダウン中にステートが追加されることもあるため毎フレーム呼ぶ
+    static void setCharactersLocked(bool locked);
 
     //! 前のフレームでまだ戦えたキャラクター
     //! 最後の数人が同じフレームに倒れた時(爆発など)、この全員を同列1位にするために覚えておく
@@ -142,7 +126,8 @@ private:
 
     inline static MatchResult last_result_;    //!< 最後に終わった試合の結果(シーンをまたいで残す)
 
-    static constexpr float RESULT_WAIT_TIME = 3.0f;      //!< 結果表示からシーン遷移までの時間(秒)
+    static constexpr float RESULT_WAIT_TIME = 4.0f;      //!< 結果表示からシーン遷移までの時間(秒。決着の演出を見せる)
+    static constexpr float COUNTDOWN_TIME   = 3.0f;      //!< 開始前のカウントダウンの時間(秒)
     static constexpr float MATCH_TIME       = 120.0f;    //!< 制限時間(秒)
 
     PoittersPoint_Timer timer_;     //!< 制限時間タイマー

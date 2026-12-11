@@ -52,9 +52,11 @@ bool PoittersPoint_Stage::Init()
     // 試合の初期化
     // ※タイトル → キャラセレ → ステージ と2周目以降に来た時のため、ここで必ず戻す
     //---------------------------------------------------------------
-    game_state_   = GameState::Playing;
+    game_state_   = GameState::Countdown;    // 3, 2, 1, GO! から始める
     is_win_       = false;
     result_timer_ = 0.0f;
+    countdown_    = COUNTDOWN_TIME;
+    play_time_    = 0.0f;
     cpu_count_    = 0;
     last_standing_.clear();
     last_result_ = {};
@@ -208,8 +210,20 @@ void PoittersPoint_Stage::Update()
     // 試合の進行
     //---------------------------------------------------------------
     switch(game_state_) {
+    case GameState::Countdown:
+        // カウントダウン中は誰も動けない(残り時間も減らさない)
+        setCharactersLocked(true);
+        countdown_ -= GetDeltaTime();
+        if(countdown_ <= 0.0f) {
+            setCharactersLocked(false);
+            game_state_ = GameState::Playing;
+            play_time_  = 0.0f;
+        }
+        break;
+
     case GameState::Playing:
         // 残り時間を減らし、勝敗を判定する
+        play_time_ += GetDeltaTime();
         timer_.Update();
         updateJudge();
         break;
@@ -357,8 +371,8 @@ void PoittersPoint_Stage::updateJudge()
     else if(timer_.IsTimeUp()) {
         // 時間切れ: 残り体力で比べる
         // 画面に表示している整数の値で比べる(見た目が同じHPなら同点として扱う)
-        reason      = MatchResult::Reason::TimeUp;
-        auto hpOf   = [](const PlayerPtr& character) {
+        reason    = MatchResult::Reason::TimeUp;
+        auto hpOf = [](const PlayerPtr& character) {
             auto hp = character->GetComponent<ComponentHitPoints>();
             return hp ? static_cast<int>(ceilf(hp->GetHitPoints())) : 0;
         };
@@ -420,6 +434,7 @@ MatchResult PoittersPoint_Stage::makeResult(MatchResult::Reason reason, const st
     for(auto& character : winners) {
         MatchResult::Winner winner;
         winner.label_    = getCharacterLabel(character);
+        winner.slot_     = character->GetSlot();
         winner.type_     = character->GetCharacterType();
         winner.is_human_ = (character == player_.lock());
         result.winners_.push_back(winner);
@@ -443,78 +458,40 @@ void PoittersPoint_Stage::Exit()
 }
 
 //! @brief 描画(UI)
+//! 表示はすべて HUD にまとめている(残り時間・体力の枠・頭上の表示・開始と決着の演出)
 void PoittersPoint_Stage::LateDraw()
 {
-    // 画面サイズが1280x720以外でも同じ見た目になるように補正
-    float ADJUST_X = (WINDOW_W / 1280.0f);
-    float ADJUST_Y = (WINDOW_H / 720.0f);
+    HUD::Frame frame;
+    switch(game_state_) {
+    case GameState::Countdown:
+        frame.phase_ = HUD::Phase::Countdown;
+        break;
+    case GameState::Playing:
+        frame.phase_ = HUD::Phase::Playing;
+        break;
+    default:
+        frame.phase_ = HUD::Phase::Result;
+        break;
+    }
+    frame.countdown_   = countdown_;
+    frame.play_time_   = play_time_;
+    frame.remain_time_ = timer_.GetTimer();
+    frame.result_      = &last_result_;
+    frame.result_time_ = result_timer_;
+    hud_.Draw(frame);
+}
 
-    const unsigned int white  = GetColor(255, 255, 255);
-    const unsigned int shadow = GetColor(0, 0, 0);
-
-    // 影付きの文字を描く(背景が明るくても読めるように)
-    auto drawText = [&](float x, float y, unsigned int color, const char* text) {
-        DrawString(static_cast<int>(x * ADJUST_X) + 2, static_cast<int>(y * ADJUST_Y) + 2, text, shadow);
-        DrawString(static_cast<int>(x * ADJUST_X), static_cast<int>(y * ADJUST_Y), text, color);
-    };
-
-    char buf[64];
-
-    //---------------------------------------------------------------
-    // 残り時間(画面上中央) 例: 1:58
-    //---------------------------------------------------------------
-    SetFontSize(static_cast<int>(48 * ADJUST_X));
-    int remain = static_cast<int>(ceilf(timer_.GetTimer()));
-    snprintf(buf, sizeof(buf), "%d:%02d", remain / 60, remain % 60);
-    // 残り10秒を切ったら赤くする
-    drawText(590.0f, 20.0f, (remain <= 10) ? GetColor(255, 80, 80) : white, buf);
-
-    //---------------------------------------------------------------
-    // HUD：画面下の体力の枠・頭上の 1P / CPU 表示・操作の案内
-    // 決着後は頭上の表示と案内を消して、勝敗の表示を見やすくする
-    //---------------------------------------------------------------
-    hud_.Draw(game_state_ == GameState::Playing);
-
-    //---------------------------------------------------------------
-    // 勝敗(画面中央)
-    //---------------------------------------------------------------
-    if(game_state_ != GameState::Playing) {
-        // 画面の横中央に描く(y は 1280x720 基準)
-        auto drawTextCenter = [&](float y, unsigned int color, const std::string& text) {
-            float width = static_cast<float>(GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()))) / ADJUST_X;
-            drawText(640.0f - width * 0.5f, y, color, text.c_str());
-        };
-
-        // 時間切れで決着した時は、その理由を上に出す
-        if(last_result_.reason_ == MatchResult::Reason::TimeUp) {
-            SetFontSize(static_cast<int>(48 * ADJUST_X));
-            drawTextCenter(210.0f, white, "TIME UP");
+//! @brief キャラクターを動けなくする / 動けるようにする
+void PoittersPoint_Stage::setCharactersLocked(bool locked)
+{
+    for(auto& character : Scene::Object::GetArray<Player>()) {
+        for(auto& machine : character->GetComponents<ComponentStateMachine>()) {
+            machine->SetStatus(Component::StatusBit::Enable, !locked);
         }
-
-        // 勝者(同列1位なら全員) 例: "1P WIN!" / "CPU1 & CPU3 WIN!"
-        std::string winners;
-        for(auto& winner : last_result_.winners_) {
-            if(!winners.empty()) {
-                winners += " & ";
-            }
-            winners += winner.label_;
-        }
-        SetFontSize(static_cast<int>(96 * ADJUST_X));
-        // ※勝者がいないのは試合開始直後に全員が同時に倒れた時だけ
-        drawTextCenter(290.0f, GetColor(255, 220, 60), winners.empty() ? std::string("DRAW") : winners + " WIN!");
-
-        // 操作プレイヤーの勝ち負け(人間が1人の間の仮表示。4人対戦 A4 / ゲームセット画面 A11 で見直す)
-        SetFontSize(static_cast<int>(40 * ADJUST_X));
-        if(is_win_) {
-            drawTextCenter(410.0f, GetColor(255, 220, 60), "YOU WIN!");
-        }
-        else {
-            drawTextCenter(410.0f, GetColor(120, 160, 255), "YOU LOSE...");
+        for(auto& state : character->GetComponents<ComponentState>()) {
+            state->SetStatus(Component::StatusBit::Enable, !locked);
         }
     }
-
-    // 他の描画に影響しないようにフォントサイズを戻す
-    SetFontSize(16);
 }
 
 void PoittersPoint_Stage::createCPU(const float3& position, CharacterType type)
