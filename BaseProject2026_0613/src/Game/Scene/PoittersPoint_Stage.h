@@ -7,8 +7,36 @@
 #include "Game/System/PoittersPoint_Timer.h"
 #include "Game/System/PoittersPoint_CharacterData.h"
 
+#include <string>
+#include <vector>
+
 namespace PoittersPoint {
 class Ground;
+USING_PTR(Player);
+
+//! @brief 試合の結果(勝者の一覧)
+//! @details ゲームセット画面(ToDo A11)で勝者を表示するために使う。
+//!          シーンが変わるとキャラクターのオブジェクトは消えるので、表示に必要な値をコピーして持つ
+struct MatchResult
+{
+    //! @brief 決着の理由
+    enum class Reason
+    {
+        LastOne,    //!< 生存者が1人になった(最後の数人が同時に倒れた場合も含む)
+        TimeUp,     //!< 時間切れ(残り体力が一番多い人の勝ち)
+    };
+
+    //! @brief 勝者1人分の情報
+    struct Winner
+    {
+        std::string   label_;                                //!< 表示名("1P" / "CPU1" など)
+        CharacterType type_     = CharacterType::Knight;    //!< キャラクターの種類
+        bool          is_human_ = false;                     //!< 人間が操作していたか
+    };
+
+    Reason              reason_ = Reason::LastOne;    //!< 決着の理由
+    std::vector<Winner> winners_;                     //!< 勝者。同列1位なら複数人(仕様 Q1)
+};
 
 //-----------------------------------------------------------------------
 // BPでは
@@ -48,6 +76,9 @@ public:
 
     void AddDeadEnemy();
 
+    //! @brief 最後に終わった試合の結果を取得する(ゲームセット画面用)
+    static const MatchResult& GetLastResult() { return last_result_; }
+
 private:
     void createEnemy();
 
@@ -70,8 +101,18 @@ private:
     //! @brief 勝敗の判定(試合中に毎フレーム呼ぶ)
     void updateJudge();
 
+    //! @brief まだ戦えるキャラクター(脱落しておらず、HPが残っている)の一覧を取得する
+    //! @details HPが0になってから脱落処理が始まるまで少し待つため、IsAlive だけでなくHPも見る
+    static std::vector<PlayerPtr> getStandingCharacters();
+
     //! @brief 生存しているキャラクターの数を数える
     int countAlive() const;
+
+    //! @brief 勝者の一覧から試合結果を作る
+    MatchResult makeResult(MatchResult::Reason reason, const std::vector<PlayerPtr>& winners) const;
+
+    //! @brief 勝敗表示などに使うキャラクターの表示名("1P" / "CPU1" など)
+    std::string getCharacterLabel(const PlayerPtr& character) const;
 
     int cpu_count_ = 0;    //!< これまでに生成したCPUの数(名前付け用)
 
@@ -86,8 +127,14 @@ private:
         Finished,    //!< シーン切り替えを要求済み
     };
     GameState game_state_   = GameState::Playing;
-    bool      is_win_       = false;    //!< 操作プレイヤーの勝ちか
+    bool      is_win_       = false;    //!< 操作プレイヤーが勝者に入っているか(Clear / GameOver の切り替え用。A11 で1つの画面にまとめる)
     float     result_timer_ = 0.0f;     //!< 結果表示を始めてからの時間(秒)
+
+    //! 前のフレームでまだ戦えたキャラクター
+    //! 最後の数人が同じフレームに倒れた時(爆発など)、この全員を同列1位にするために覚えておく
+    std::vector<ObjectWeakPtr> last_standing_;
+
+    inline static MatchResult last_result_;    //!< 最後に終わった試合の結果(シーンをまたいで残す)
 
     static constexpr float RESULT_WAIT_TIME = 3.0f;      //!< 結果表示からシーン遷移までの時間(秒)
     static constexpr float MATCH_TIME       = 120.0f;    //!< 制限時間(秒)
