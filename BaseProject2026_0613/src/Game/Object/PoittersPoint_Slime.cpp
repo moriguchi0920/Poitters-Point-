@@ -47,7 +47,7 @@ bool Slime::Init()
     // 持ち上げ機能（Grabbable）
     auto grabbable = AddComponent<ComponentGrabbable>();
     grabbable->SetLiftTime(1.0f);
-    grabbable->SetDamage(2.0f);
+    grabbable->SetDamage(40.0f);
 
     // 投げられて何かに当たったら爆発する(物理コールバック中にオブジェクトを消さないよう、次の Update で爆発させる)
     grabbable->OnImpactFunc = [this](Object*) { explode_requested_ = true; };
@@ -74,7 +74,7 @@ void Slime::GUI()
         ImGui::Separator();
         if(ImGui::TreeNode("Slime")) {
             ImGui::DragFloat(u8"爆発範囲", &explosion_radius_, 1.0f, 0.0f, 500.0f);
-            ImGui::DragFloat(u8"爆発ダメージ", &explosion_damage_, 0.1f, 0.0f, 999.0f);
+            ImGui::DragFloat(u8"爆発ダメージ", &explosion_damage_, 1.0f, 0.0f, 999.0f);
             ImGui::DragFloat(u8"爆風の強さ", &explosion_power_, 1.0f, 0.0f, 1000.0f);
             ImGui::TreePop();
         }

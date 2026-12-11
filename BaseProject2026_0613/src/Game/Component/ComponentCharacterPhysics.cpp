@@ -57,8 +57,7 @@ void ComponentCharacterPhysics::PrePhysics()
     time_since_ground_ += dt;
 
     // 古くなった接触を消す
-    for(auto& touch : touches_)
-        touch.elapsed_ += dt;
+    for(auto& touch : touches_) touch.elapsed_ += dt;
     std::erase_if(touches_, [this](const Touch& touch) { return touch.elapsed_ > touch_keep_time_ || touch.object_.expired(); });
 
     float3 request = move_velocity_;

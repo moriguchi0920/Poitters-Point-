@@ -92,8 +92,8 @@ private:
     static constexpr float RESULT_WAIT_TIME = 3.0f;      //!< 結果表示からシーン遷移までの時間(秒)
     static constexpr float MATCH_TIME       = 120.0f;    //!< 制限時間(秒)
 
-    PoittersPoint_Timer timer_;      //!< 制限時間タイマー
-    ObjectWeakPtr       player_;     //!< 操作プレイヤー
+    PoittersPoint_Timer timer_;     //!< 制限時間タイマー
+    ObjectWeakPtr       player_;    //!< 操作プレイヤー
 
     int enemy_dead_count = 0;
 

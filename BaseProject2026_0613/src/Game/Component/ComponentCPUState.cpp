@@ -92,7 +92,7 @@ void ComponentCPUState::Update()
         return;
     }
 
-    float dt = GetDeltaTime();
+    float dt       = GetDeltaTime();
     action_timer_ += dt;
     if(evasion_jump_cooldown_timer_ > 0.0f) {
         evasion_jump_cooldown_timer_ -= dt;
@@ -220,7 +220,7 @@ void ComponentCPUState::UpdateAttackAction()
     }
 
     // 狙っている相手が倒れた・誰かに持たれた場合は相手を選び直す
-    auto target = attack_target_.lock();
+    auto target       = attack_target_.lock();
     bool target_valid = false;
     if(auto character = std::dynamic_pointer_cast<PoittersPoint::Player>(target)) {
         target_valid = character->IsAlive();
@@ -438,10 +438,10 @@ void ComponentCPUState::StartAvoidAttacker(ObjectPtr attacker)
         side = -side;
     }
 
-    float3 dir      = side * 0.8f + away * 0.6f;
-    float  dir_len  = sqrtf(dir.x * dir.x + dir.z * dir.z);
-    dir             = dir * (1.0f / dir_len);
-    float distance  = RandomRange(18.0f, 28.0f);
+    float3 dir     = side * 0.8f + away * 0.6f;
+    float  dir_len = sqrtf(dir.x * dir.x + dir.z * dir.z);
+    dir            = dir * (1.0f / dir_len);
+    float distance = RandomRange(18.0f, 28.0f);
 
     // 逃げた先がステージの外側になるなら、反対の横方向へ逃げる
     float3 dest = my_pos + dir * distance;
@@ -635,16 +635,18 @@ ObjectWeakPtr ComponentCPUState::ChooseAttackTarget()
         //   近いほど高い / HPが減っているほど高い / 操作プレイヤーにはおまけ / ランダムで揺らす
         //-----------------------------------------------------------
         float distance = DistanceXZ(character->GetTranslate(), my_pos);
-        float lost_hp  = 0.0f;
+        // HPの減り具合は「最大HPに対する割合(0〜1)」で見る(最大HPがキャラごとに違っても公平にするため)
+        // ※HP5基準の頃の「減ったHP × 10」と同じ点数になるよう、割合 × 50 にしている
+        float lost_hp_rate = 0.0f;
         if(auto hp = character->GetComponent<ComponentHitPoints>()) {
-            lost_hp = hp->GetMaxHitPoints() - hp->GetHitPoints();
+            if(hp->GetMaxHitPoints() > 0.0f) {
+                lost_hp_rate = 1.0f - hp->GetHitPoints() / hp->GetMaxHitPoints();
+            }
         }
         bool is_player = (character->GetComponent<ComponentPlayerState>() != nullptr);
 
         float score = -distance * Param().target_near_weight    //
-                      + lost_hp * 10.0f * Param().target_weak_weight
-                      + (is_player ? Param().target_player_bonus : 0.0f)
-                      + RandomRange(0.0f, 15.0f);
+                      + lost_hp_rate * 50.0f * Param().target_weak_weight + (is_player ? Param().target_player_bonus : 0.0f) + RandomRange(0.0f, 15.0f);
         if(best_score < score) {
             best_score  = score;
             best_target = character;
@@ -742,7 +744,7 @@ bool ComponentCPUState::IsFacing(const ObjectPtr& target, float max_angle_deg) c
     if(!target || !model) {
         return true;
     }
-    float3 forward = -model->GetWorldVectorAxisZ();
+    float3 forward   = -model->GetWorldVectorAxisZ();
     float3 to_target = target->GetTranslate() - owner->GetTranslate();
     float  f_len     = sqrtf(forward.x * forward.x + forward.z * forward.z);
     float  t_len     = sqrtf(to_target.x * to_target.x + to_target.z * to_target.z);

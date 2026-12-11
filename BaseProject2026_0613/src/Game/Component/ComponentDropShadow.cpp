@@ -144,7 +144,7 @@ bool ComponentDropShadow::CalcShadowShape(float3& center, float2& axis1, float2&
     float l1         = half_trace + diff;
     float l2         = std::max(half_trace - diff, 0.0f);
 
-    float2 e1 = (fabsf(b) > 1e-6f) ? float2(l1 - d, b) : (a >= d ? float2(1.0f, 0.0f) : float2(0.0f, 1.0f));
+    float2 e1     = (fabsf(b) > 1e-6f) ? float2(l1 - d, b) : (a >= d ? float2(1.0f, 0.0f) : float2(0.0f, 1.0f));
     float  e1_len = sqrtf((float)e1.x * (float)e1.x + (float)e1.y * (float)e1.y);
     e1            = (e1_len > 1e-6f) ? e1 / e1_len : float2(1.0f, 0.0f);
     float2 e2     = {-(float)e1.y, (float)e1.x};

@@ -206,8 +206,8 @@ bool Ground::FindGroundHeight(float x, float z, float& out_y) const
     const float bottom = (float)bounds_.min_.y - 50.0f;
 
     // 上から下へレイを飛ばし、最初に当たった高さを地面とする
-    Ray                     ray({x, top, z}, {0.0f, bottom - top, 0.0f});
-    physics::RayCastResult  result{};
+    Ray                    ray({x, top, z}, {0.0f, bottom - top, 0.0f});
+    physics::RayCastResult result{};
     if(!physics::Engine::instance()->castRay(ray, result))
         return false;
 

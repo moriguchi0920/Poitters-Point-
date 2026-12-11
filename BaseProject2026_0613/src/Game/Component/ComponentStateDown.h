@@ -40,18 +40,18 @@ private:
     //! @brief モデルを倒す角度(度)を設定する
     void ApplyTilt(float degree);
 
-    bool  is_held_       = false;
-    bool  is_eliminated_ = false;    //!< 脱落して起き上がらない
-    bool  finished_      = false;
-    float air_time_      = 0.0f;    //!< 吹き飛んでからの時間
-    float lying_time_    = 0.0f;    //!< 着地して倒れている時間
-    float tilt_          = 0.0f;    //!< 現在のモデルの傾き(度)
-    bool  has_base_      = false;
-    matrix base_matrix_  = matrix::identity();    //!< 倒す前のモデル行列
+    bool   is_held_       = false;
+    bool   is_eliminated_ = false;    //!< 脱落して起き上がらない
+    bool   finished_      = false;
+    float  air_time_      = 0.0f;    //!< 吹き飛んでからの時間
+    float  lying_time_    = 0.0f;    //!< 着地して倒れている時間
+    float  tilt_          = 0.0f;    //!< 現在のモデルの傾き(度)
+    bool   has_base_      = false;
+    matrix base_matrix_   = matrix::identity();    //!< 倒す前のモデル行列
 
-    float down_time_     = 1.2f;      //!< 着地後に倒れている時間
-    float tilt_speed_    = 450.0f;    //!< 倒れる/起き上がる速さ(度/秒)
-    float max_air_time_  = 3.0f;      //!< 着地しなくてもこの時間で倒れ扱いにする(安全策)
+    float down_time_    = 1.2f;      //!< 着地後に倒れている時間
+    float tilt_speed_   = 450.0f;    //!< 倒れる/起き上がる速さ(度/秒)
+    float max_air_time_ = 3.0f;      //!< 着地しなくてもこの時間で倒れ扱いにする(安全策)
 
     //--------------------------------------------------------------------
     //! @name Cereal処理

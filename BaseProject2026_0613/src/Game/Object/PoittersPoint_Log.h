@@ -34,9 +34,9 @@ public:
     void OnHitPhysics(const ComponentPhysics::HitInfo& hit_info) override;
 
 private:
-    int    se_handle_            = -1;      //!< SEのメモリハンドル
-    float  se_cool_down_         = 0.0f;    //!< SE連続再生防止クールダウンタイマー
-    float  se_min_speed_         = 40.0f;   //!< この速さ以上でぶつかったらSEを鳴らす
+    int    se_handle_            = -1;       //!< SEのメモリハンドル
+    float  se_cool_down_         = 0.0f;     //!< SE連続再生防止クールダウンタイマー
+    float  se_min_speed_         = 40.0f;    //!< この速さ以上でぶつかったらSEを鳴らす
     float3 velocity_before_step_ = {0.0f, 0.0f, 0.0f};
 
     //--- 物理形状(モデルの大きさから自動計算。取得できない時の既定値) ---

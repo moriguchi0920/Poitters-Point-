@@ -56,10 +56,9 @@ bool Enemy::Init()
     // 掴まれて投げられるようにする
     auto grabbable = AddComponent<ComponentGrabbable>();
     grabbable->SetLiftTime(0.5f);
-    grabbable->SetDamage(1.0f);
+    grabbable->SetDamage(20.0f);
 
-    AddComponent<ComponentHitPoints>()->SetMaxAndCurrentHP(2.0f);
-
+    AddComponent<ComponentHitPoints>()->SetMaxAndCurrentHP(40.0f);
 
     return true;
 }
@@ -84,7 +83,7 @@ void Enemy::Update()
             player  = character;
         }
     }
-    auto mover  = GetComponent<ComponentCharacterPhysics>();
+    auto mover = GetComponent<ComponentCharacterPhysics>();
 
     // HPが無くなったら死亡状態へ(ダメージ自体は投げ物側の ComponentGrabbable が与える)
     if(!is_down) {
@@ -110,10 +109,10 @@ void Enemy::Update()
             model->SetRotationToVectorWithLimit(normalize(vec), 3.0f);
 
         // モデルの正面(-Z)方向
-        float3 forward     = -model->GetWorldVectorAxisZ();
-        forward.y          = 0.0f;
-        float forward_len  = sqrtf(forward.x * forward.x + forward.z * forward.z);
-        forward            = forward_len > 0.0001f ? forward / forward_len : float3(0.0f, 0.0f, 0.0f);
+        float3 forward    = -model->GetWorldVectorAxisZ();
+        forward.y         = 0.0f;
+        float forward_len = sqrtf(forward.x * forward.x + forward.z * forward.z);
+        forward           = forward_len > 0.0001f ? forward / forward_len : float3(0.0f, 0.0f, 0.0f);
 
         //==========================================
         // 状態の更新
@@ -144,7 +143,6 @@ void Enemy::Update()
             // 向きに移動させる
             mover->Move(forward * 0.1f);
         }
-
     }
 
     // 死亡アニメーション終了時にis_deadをtrueにする

@@ -37,12 +37,12 @@ private:
     //! @brief 死亡処理(演出終了時に1回だけ呼ぶ)
     void FinishDead();
 
-    bool  use_animation_ = true;     //!< "dead"アニメーションで演出するか
-    float timer_         = 0.0f;     //!< 倒れ演出の経過時間(秒)
-    float fall_time_     = 0.6f;     //!< 倒れきるまでの時間(秒)
-    float wait_time_     = 0.4f;     //!< 倒れた後、死亡処理までの待ち時間(秒)
-    float fall_angle_    = 90.0f;    //!< 倒れる角度(度)
-    float3 start_rot_    = {0, 0, 0};    //!< 倒れ始めのモデルの回転(度)
+    bool   use_animation_ = true;         //!< "dead"アニメーションで演出するか
+    float  timer_         = 0.0f;         //!< 倒れ演出の経過時間(秒)
+    float  fall_time_     = 0.6f;         //!< 倒れきるまでの時間(秒)
+    float  wait_time_     = 0.4f;         //!< 倒れた後、死亡処理までの待ち時間(秒)
+    float  fall_angle_    = 90.0f;        //!< 倒れる角度(度)
+    float3 start_rot_     = {0, 0, 0};    //!< 倒れ始めのモデルの回転(度)
 
     //--------------------------------------------------------------------
     //! @name Cereal処理

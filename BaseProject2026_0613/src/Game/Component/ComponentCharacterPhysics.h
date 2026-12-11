@@ -75,12 +75,12 @@ private:
     float3 move_velocity_   = {0.0f, 0.0f, 0.0f};    //!< 今フレームの移動要求(単位/秒)
     bool   control_enabled_ = true;                  //!< 操作可能か(吹き飛び・ダウン中は false)
 
-    std::vector<Touch> touches_;                //!< 触れている相手
+    std::vector<Touch> touches_;                    //!< 触れている相手
     float              touch_keep_time_ = 0.25f;    //!< 接触が途切れても触れているとみなす時間
 
-    float time_since_ground_ = 0.0f;     //!< 最後に足元が接触してからの時間
-    float ground_grace_time_ = 0.1f;     //!< 接地とみなす猶予(物理ステップが無いフレーム対策)
-    float ground_damping_    = 6.0f;     //!< 操作不能時の接地中の水平減速(大きいほど早く止まる)
+    float time_since_ground_ = 0.0f;      //!< 最後に足元が接触してからの時間
+    float ground_grace_time_ = 0.1f;      //!< 接地とみなす猶予(物理ステップが無いフレーム対策)
+    float ground_damping_    = 6.0f;      //!< 操作不能時の接地中の水平減速(大きいほど早く止まる)
     float max_fall_speed_    = 400.0f;    //!< 落下速度の上限
 
     //--------------------------------------------------------------------

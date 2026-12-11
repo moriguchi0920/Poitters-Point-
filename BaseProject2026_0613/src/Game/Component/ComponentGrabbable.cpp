@@ -268,8 +268,8 @@ bool ComponentGrabbable::Reserve(const ObjectPtr& lifter)
     if(!lifter || lifter.get() == GetOwner() || !CanBeGrabbed())
         return false;
 
-    state_  = State::Reserved;
-    holder_ = lifter;
+    state_     = State::Reserved;
+    holder_    = lifter;
     rest_time_ = 0.0f;
 
     // 持ち上げられ始めたキャラクターは動けなくなる
@@ -497,7 +497,7 @@ void ComponentGrabbable::GUI()
             ImGui::Text(u8"状態: %s / 掴める: %s", state_names[(int)state_], CanBeGrabbed() ? u8"〇" : u8"×");
 
             ImGui::DragFloat(u8"持ち上げ時間", &lift_time_, 0.05f, 0.0f, 5.0f);
-            ImGui::DragFloat(u8"ダメージ", &damage_, 0.1f, 0.0f, 100.0f);
+            ImGui::DragFloat(u8"ダメージ", &damage_, 1.0f, 0.0f, 100.0f);
             ImGui::DragFloat(u8"吹き飛ばす強さ", &knockback_power_, 1.0f, 0.0f, 1000.0f);
             ImGui::DragFloat(u8"浮かせる強さ", &knockback_up_, 1.0f, 0.0f, 1000.0f);
             ImGui::DragFloat(u8"投げる速さ倍率", &throw_speed_scale_, 0.01f, 0.0f, 5.0f);
