@@ -48,12 +48,12 @@ public:
 
 private:
     // ヒットポイント
-    float hit_points_ = 5.0f;
+    float hit_points_ = 100.0f;
 
     // 最大ヒットポイント
     // ※以前はstaticだったため全キャラクターで共有されていた(Enemyで2にするとPlayerも2になる)
     //   コンポーネントごとに持つようにした
-    float max_hit_points_ = 5.0f;
+    float max_hit_points_ = 100.0f;
 
     // SetMax～で値が設定済みか(設定済みならInitで現在HPを上書きしない)
     bool is_hp_set_ = false;

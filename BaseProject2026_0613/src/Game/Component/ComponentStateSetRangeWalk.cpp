@@ -16,7 +16,7 @@ void ComponentStateSetRangeWalk::Update()
     if(has_prev_pos_) {
         float3 moved    = pos - prev_pos_;
         moved.y         = 0.0f;
-        float  distance = (float)length(moved);
+        float distance  = (float)length(moved);
         walk_distance_ -= distance;
 
         const float expected = move_speed_ * GetDeltaTime() * 60.0f;

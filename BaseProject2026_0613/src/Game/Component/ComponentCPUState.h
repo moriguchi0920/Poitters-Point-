@@ -159,16 +159,16 @@ private:
     float threat_check_timer_ = 0.0f;    //!< 狙われているかを次に調べるまでの時間(秒)
     float avoid_cooldown_     = 0.0f;    //!< 避けた後、次に避けられるまでの時間(秒)
 
-    const float grab_timeout_      = 6.0f;     //!< 掴みに行く行動の制限時間(秒)
-    const float attack_timeout_    = 7.0f;     //!< 投げに行く行動の制限時間(秒)
-    const float walk_timeout_      = 4.0f;     //!< 避ける・うろうろする行動の制限時間(秒)
-    const float threat_distance_   = 40.0f;    //!< この距離以内で物を持ってこちらを向いている相手を脅威とみなす
-    const float threat_angle_      = 35.0f;    //!< 相手の正面からこの角度以内にいたら狙われているとみなす(度)
-    const float avoid_cooldown_time_ = 2.5f;   //!< 避けた後のクールダウン(秒)
-    const float grab_reach_        = 12.0f;    //!< 手が届くとみなす距離
-    const float arena_radius_      = 95.0f;    //!< うろうろ・避ける時にこの半径の外へ出ないようにする(ステージ半径は約120)
-    const float grab_search_range_ = 150.0f;   //!< この距離以内の物を拾いに行く
-    const float aim_angle_         = 25.0f;    //!< 投げる前に相手の方向をどれだけ正確に向くか(度)
+    const float grab_timeout_        = 6.0f;      //!< 掴みに行く行動の制限時間(秒)
+    const float attack_timeout_      = 7.0f;      //!< 投げに行く行動の制限時間(秒)
+    const float walk_timeout_        = 4.0f;      //!< 避ける・うろうろする行動の制限時間(秒)
+    const float threat_distance_     = 40.0f;     //!< この距離以内で物を持ってこちらを向いている相手を脅威とみなす
+    const float threat_angle_        = 35.0f;     //!< 相手の正面からこの角度以内にいたら狙われているとみなす(度)
+    const float avoid_cooldown_time_ = 2.5f;      //!< 避けた後のクールダウン(秒)
+    const float grab_reach_          = 12.0f;     //!< 手が届くとみなす距離
+    const float arena_radius_        = 95.0f;     //!< うろうろ・避ける時にこの半径の外へ出ないようにする(ステージ半径は約120)
+    const float grab_search_range_   = 150.0f;    //!< この距離以内の物を拾いに行く
+    const float aim_angle_           = 25.0f;     //!< 投げる前に相手の方向をどれだけ正確に向くか(度)
 
     // 回避ジャンプのパラメータ
     const float evasion_jump_threat_distance_ = 10.0f;    // この距離以内に攻撃者がいると脅威とみなす

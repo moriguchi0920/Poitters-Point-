@@ -139,8 +139,8 @@ ComponentStateThrow* ComponentStateMachine::StartThrow(bool in_air)
     if(!CanThrow())
         return nullptr;
 
-    can_throw_  = false;
-    auto state  = ChangeState<ComponentStateThrow>();
+    can_throw_ = false;
+    auto state = ChangeState<ComponentStateThrow>();
     state->SetInAir(in_air);
     return state;
 }
@@ -161,8 +161,8 @@ bool ComponentStateMachine::IsBusy() const
         return true;
 
     auto owner = GetOwner();
-    return owner->GetComponent<ComponentStateGrab>() || owner->GetComponent<ComponentStateThrow>() ||
-           owner->GetComponent<ComponentStatePlayerJump>() || owner->GetComponent<ComponentStateDown>();
+    return owner->GetComponent<ComponentStateGrab>() || owner->GetComponent<ComponentStateThrow>() || owner->GetComponent<ComponentStatePlayerJump>() ||
+           owner->GetComponent<ComponentStateDown>();
 }
 
 void ComponentStateMachine::DropHolding()

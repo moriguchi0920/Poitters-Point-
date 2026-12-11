@@ -27,21 +27,21 @@ enum class CharacterType
 //! @brief パッシブ(常に効いている特性)の種類
 enum class PassiveType
 {
-    None,          //!< なし
-    FastGauge,     //!< 必殺ゲージが早く溜まる(魔法使い)
-    HeavyBody,     //!< あまり吹っ飛ばない(パワー系)
-    DamageCut,     //!< ダメージ軽減(騎士)
-    Tenacity,      //!< 一定確率で死亡回避 きあいのハチマキ(忍者)
+    None,         //!< なし
+    FastGauge,    //!< 必殺ゲージが早く溜まる(魔法使い)
+    HeavyBody,    //!< あまり吹っ飛ばない(パワー系)
+    DamageCut,    //!< ダメージ軽減(騎士)
+    Tenacity,     //!< 一定確率で死亡回避 きあいのハチマキ(忍者)
 };
 
 //! @brief 必殺技の種類
 enum class SpecialType
 {
-    None,          //!< なし
-    Tornado,       //!< 前方に広めの竜巻(魔法使い)
-    SlowField,     //!< 一定時間、周りの移動速度が下がる(パワー系)
-    CircleSlash,   //!< 周囲に円形の斬撃(騎士)
-    PoisonArea,    //!< 範囲毒ダメージのエリア(忍者)
+    None,           //!< なし
+    Tornado,        //!< 前方に広めの竜巻(魔法使い)
+    SlowField,      //!< 一定時間、周りの移動速度が下がる(パワー系)
+    CircleSlash,    //!< 周囲に円形の斬撃(騎士)
+    PoisonArea,     //!< 範囲毒ダメージのエリア(忍者)
 };
 
 //! @brief キャラクター1体分のデータ
@@ -56,8 +56,8 @@ struct CharacterData
     //! @name 見た目 (モデルは仮。差し替える時はデータだけを変える)
     //------------------------------------------------------------------
     //@{
-    std::string                  model_path_;                                  //!< モデルのファイルパス
-    std::vector<Animation::Desc> anims_;                                       //!< アニメーション {名前、ファイルパス、ファイル内番号、再生速度}
+    std::string                  model_path_;                                 //!< モデルのファイルパス
+    std::vector<Animation::Desc> anims_;                                      //!< アニメーション {名前、ファイルパス、ファイル内番号、再生速度}
     float3                       local_scale_     = {0.11f, 0.11f, 0.11f};    //!< モデルの大きさを合わせるスケール
     std::string                  hand_bone_       = "mixamorig:RightHand";    //!< 物を持つ手のボーン名
     std::string                  upper_body_bone_ = "mixamorig:Spine";        //!< 上半身だけのアニメーション(空中投げ)を再生する起点のボーン名
@@ -67,11 +67,11 @@ struct CharacterData
     //! @name 基本性能
     //------------------------------------------------------------------
     //@{
-    float max_hp_          = 5.0f;    //!< 最大体力 (A2 で 100 基準に変更予定)
-    float move_speed_      = 0.3f;    //!< 移動速度
-    float throw_power_     = 1.0f;    //!< 投げた物の速さの倍率
-    float lift_time_ratio_ = 1.0f;    //!< 持ち上げにかかる時間の倍率(小さいほど早く持ち上げる)
-    float dodge_distance_  = 0.0f;    //!< 【未使用】回避(スライド)1回で進む距離 (A8)
+    float max_hp_          = 100.0f;    //!< 最大体力 (基準 100。キャラごとの差は A9 でつける)
+    float move_speed_      = 0.3f;      //!< 移動速度
+    float throw_power_     = 1.0f;      //!< 投げた物の速さの倍率
+    float lift_time_ratio_ = 1.0f;      //!< 持ち上げにかかる時間の倍率(小さいほど早く持ち上げる)
+    float dodge_distance_  = 0.0f;      //!< 【未使用】回避(スライド)1回で進む距離 (A8)
     //@}
 
     //------------------------------------------------------------------

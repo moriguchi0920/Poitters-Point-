@@ -21,7 +21,7 @@ public:
     const float3&               GetTargetPos();
     //! @brief 「近くに着いた(GetNearby)」とみなす水平距離を設定する(拾う時は近く、投げる時は射程)
     void SetNearbyDistance(float distance) { nearby_distance_ = distance; }
-    bool                        GetArrival() override;
+    bool GetArrival() override;
 
     void GUI() override;
     bool GetStopped() override;

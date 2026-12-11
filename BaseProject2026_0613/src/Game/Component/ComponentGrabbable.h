@@ -151,17 +151,17 @@ private:
 
     std::vector<ObjectWeakPtr> hit_targets_;    //!< この投げで既に当てた相手(連続ヒット防止)
 
-    bool   can_hit_       = false;    //!< 投げ中に当たり判定を行うか(落とした時は行わない)
-    bool   is_resting_    = false;    //!< 置かれて止まり、Kinematic になっているか
-    float  time_since_support_ = 999.0f;    //!< 地面(または置き物)に最後に触れてからの時間
-    float  rest_time_     = 0.0f;     //!< 止まっている時間
-    float  thrown_time_   = 0.0f;     //!< 投げてからの時間
-    float3 last_velocity_ = {0.0f, 0.0f, 0.0f};    //!< 物理ステップ前の速度(当たった瞬間の勢い)
-    u16    saved_overlap_ = 0;                     //!< 持つ前のすり抜け設定
+    bool   can_hit_            = false;                 //!< 投げ中に当たり判定を行うか(落とした時は行わない)
+    bool   is_resting_         = false;                 //!< 置かれて止まり、Kinematic になっているか
+    float  time_since_support_ = 999.0f;                //!< 地面(または置き物)に最後に触れてからの時間
+    float  rest_time_          = 0.0f;                  //!< 止まっている時間
+    float  thrown_time_        = 0.0f;                  //!< 投げてからの時間
+    float3 last_velocity_      = {0.0f, 0.0f, 0.0f};    //!< 物理ステップ前の速度(当たった瞬間の勢い)
+    u16    saved_overlap_      = 0;                     //!< 持つ前のすり抜け設定
 
     //--- パラメータ ---
     float lift_time_            = 1.0f;      //!< 持ち上げにかかる時間
-    float damage_               = 1.0f;      //!< 当たった時のダメージ
+    float damage_               = 20.0f;     //!< 当たった時のダメージ
     float knockback_power_      = 120.0f;    //!< 当たった相手を吹き飛ばす水平速度
     float knockback_up_         = 70.0f;     //!< 当たった相手を浮かせる上向き速度
     float throw_speed_scale_    = 1.0f;      //!< 投げる速さの倍率

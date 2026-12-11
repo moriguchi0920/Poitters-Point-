@@ -25,8 +25,8 @@ public:
     void GUI() override;
 
 private:
-    float radius_  = 5.0f;     //!< 物理形状の半径(モデルの大きさから自動計算)
-    float density_ = 1000.0f;  //!< 密度(重さ)
+    float radius_  = 5.0f;       //!< 物理形状の半径(モデルの大きさから自動計算)
+    float density_ = 1000.0f;    //!< 密度(重さ)
 };
 
 }    // namespace PoittersPoint

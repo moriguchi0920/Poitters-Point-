@@ -37,14 +37,14 @@ bool Log::Init()
     physics->SetPhysicsStatus(ComponentPhysics::PhysicsBit::Actived, true);
     physics->SetPhysicsReal(1.0f);
     physics->SetCollisionType(ComponentPhysics::CollisionType::ITEM);
-    physics->SetFriction(0.8f);           //!< 滑らずに転がるよう摩擦は高め
-    physics->SetRestitution(0.05f);       //!< 木なのでほとんど跳ねない
+    physics->SetFriction(0.8f);          //!< 滑らずに転がるよう摩擦は高め
+    physics->SetRestitution(0.05f);      //!< 木なのでほとんど跳ねない
     physics->SetLinearDamping(0.8f);     //!< 接地中の減速は弱め(岩よりずっとよく転がる)
     physics->SetAngularDamping(0.6f);    //!< 転がり抵抗も弱め
 
     auto grabbable = AddComponent<ComponentGrabbable>();
     grabbable->SetLiftTime(1.0f);
-    grabbable->SetDamage(2.0f);
+    grabbable->SetDamage(40.0f);
     grabbable->SetKnockbackPower(160.0f);    // 重いので大きく吹き飛ばす
     grabbable->SetThrowSpeedScale(0.8f);     // 重いので少し遅い
     grabbable->SetAlignRollAxisOnThrow(true);

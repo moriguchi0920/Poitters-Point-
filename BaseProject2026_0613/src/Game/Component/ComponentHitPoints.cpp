@@ -95,8 +95,8 @@ void ComponentHitPoints::GUI()
             //-------------------------------------------------------
 
             // 基本情報(最後の引数で一回ドラッグした時の変化量を調節可能)
-            ImGui::DragFloat(u8"最大HP", &max_hit_points_, 0.1f);
-            ImGui::DragFloat(u8"現在のHP", &hit_points_, 0.1f);
+            ImGui::DragFloat(u8"最大HP", &max_hit_points_, 1.0f);
+            ImGui::DragFloat(u8"現在のHP", &hit_points_, 1.0f);
 
             ImGui::TreePop();
         }

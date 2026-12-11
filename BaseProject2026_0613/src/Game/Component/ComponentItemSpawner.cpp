@@ -111,9 +111,9 @@ u32 ComponentItemSpawner::GetMarkerColor(ItemType type) const
     case ItemType::Crate:
         return GetColor(255, 230, 120);    // 岩: 黄色
     case ItemType::Log:
-        return GetColor(255, 150, 60);     // 丸太: 橙色
+        return GetColor(255, 150, 60);    // 丸太: 橙色
     case ItemType::Slime:
-        return GetColor(255, 80, 80);      // スライム: 赤
+        return GetColor(255, 80, 80);    // スライム: 赤
     default:
         return GetColor(255, 255, 255);
     }
@@ -197,8 +197,8 @@ bool ComponentItemSpawner::FlyTo(const float3& target, float speed)
         return true;
 
     // 1フレームで行き過ぎないようにする
-    float step = std::min(speed * GetDeltaTime(), dist);
-    pos       += diff * (step / dist);
+    float step  = std::min(speed * GetDeltaTime(), dist);
+    pos        += diff * (step / dist);
 
     // 上下にふわふわ揺らす
     float_timer_ += GetDeltaTime() * 4.0f;

@@ -51,8 +51,7 @@ public:
     {
         static_assert(std::derived_from<T, ComponentState>, "ステートクラス以外のクラスは指定できません");
         auto owner = GetOwner();
-        for(auto& state : owner->GetComponents<ComponentState>())
-            owner->RemoveComponent(state);
+        for(auto& state : owner->GetComponents<ComponentState>()) owner->RemoveComponent(state);
         return owner->AddComponent<T>().get();
     }
 

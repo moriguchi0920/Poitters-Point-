@@ -42,7 +42,7 @@ bool Rock::Init()
 
     auto grabbable = AddComponent<ComponentGrabbable>();
     grabbable->SetLiftTime(1.0f);
-    grabbable->SetDamage(1.0f);
+    grabbable->SetDamage(20.0f);
     grabbable->SetKnockbackPower(120.0f);
     grabbable->SetRollSpin(0.5f, radius_);    // 少しだけ前転させて投げる
 
