@@ -56,7 +56,15 @@ unsigned int HpColor(float ratio)
 constexpr float LOW_HP_RATIO = 0.3f;    //!< この割合以下で「体力が少ない」演出をする
 constexpr float SHAKE_TIME   = 0.35f;   //!< 被弾した時に枠が揺れる時間(秒)
 constexpr float FLASH_TIME   = 0.4f;    //!< 被弾した時に枠が赤く光る時間(秒)
-constexpr float TRAIL_WAIT   = 0.4f;    //!< 遅れて減る体力バーが減り始めるまでの時間(秒)
+constexpr float TRAIL_WAIT   = 0.4f;    //!< 遅れて減る体力バー・ハートが減り始めるまでの時間(秒)
+
+constexpr float KEY_PRESS_CYCLE    = 0.6f;     //!< キーの「押す → 戻す」1回の時間(秒)
+constexpr float CONTROLS_SHOW_TIME = 15.0f;    //!< 画面左上の操作方法を出しておく時間(秒)
+constexpr float CONTROLS_FADE_TIME = 1.0f;     //!< 操作方法が消えるまでの時間(秒)
+
+//! 読み込むキーの画像 (data/Game/Image/Key/Key_<名前>.png と Key_<名前>_Down.png)
+//! 新しいキーの画像は tools/KeyImage/make_key_images.ps1 で作れる
+const char* const KEY_NAMES[] = {"E", "W", "A", "S", "D", "Space"};
 }    // namespace
 
 //===========================================================================
@@ -69,12 +77,17 @@ void HUD::Init()
     heart_       = LoadGraph("data/Game/Image/Heart.png");
     heart_empty_ = LoadGraph("data/Game/Image/HeartBlack.png");
 
+    keys_.clear();
+    for(const char* name : KEY_NAMES) {
+        const std::string base = std::string("data/Game/Image/Key/Key_") + name;
+        keys_[name]            = {LoadGraph((base + ".png").c_str()), LoadGraph((base + "_Down.png").c_str())};
+    }
+
     font_label_  = CreateUtf8Font(static_cast<int>(px(34)), 9, 3);
     font_name_   = CreateUtf8Font(static_cast<int>(px(20)), 7, 2);
     font_hp_     = CreateUtf8Font(static_cast<int>(px(40)), 9, 3);
     font_retire_ = CreateUtf8Font(static_cast<int>(px(36)), 9, 3);
     font_marker_ = CreateUtf8Font(static_cast<int>(px(24)), 9, 3);
-    font_prompt_ = CreateUtf8Font(static_cast<int>(px(24)), 8, 3);
     font_small_  = CreateUtf8Font(static_cast<int>(px(17)), 6, 2);
 
     states_.clear();
@@ -85,7 +98,12 @@ void HUD::Exit()
 {
     DeleteHandle(heart_, false);
     DeleteHandle(heart_empty_, false);
-    for(int* font : {&font_label_, &font_name_, &font_hp_, &font_retire_, &font_marker_, &font_prompt_, &font_small_}) {
+    for(auto& [name, key] : keys_) {
+        DeleteHandle(key.up_, false);
+        DeleteHandle(key.down_, false);
+    }
+    keys_.clear();
+    for(int* font : {&font_label_, &font_name_, &font_hp_, &font_retire_, &font_marker_, &font_small_}) {
         DeleteHandle(*font, true);
     }
 }
@@ -231,7 +249,9 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters)
         // キャラクター名
         drawText(x + px(14), y + px(22), character->GetCharacterStatus().name_, GetColor(255, 255, 255), font_name_);
 
-        // ハート(体力の割合だけ下から赤く塗る)。体力が少ない時は鼓動させる
+        // ハート：体力が減った分だけ上から消える
+        //  減った直後は白く光り、少し待ってから上から順に消えていく(体力バーと同じ動き)
+        //  体力が少ない時は鼓動させる
         {
             int img_w = 0;
             int img_h = 0;
@@ -248,15 +268,36 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters)
             const float hx = cx - hw * 0.5f;
             const float hy = cy - hh * 0.5f;
 
-            SetDrawBlendMode(DX_BLENDMODE_ALPHA, 160);
-            DrawExtendGraphF(hx, hy, hx + hw, hy + hh, heart_empty_, TRUE);
-            SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+            // ハートの下から low〜high の割合の部分だけを描く
+            auto drawHeartPart = [&](float low, float high) {
+                if(img_h <= 0 || high <= low) {
+                    return;
+                }
+                const int   src_top    = static_cast<int>(static_cast<float>(img_h) * (1.0f - high));
+                const int   src_bottom = static_cast<int>(static_cast<float>(img_h) * (1.0f - low));
+                const float dest_top   = hy + hh * (1.0f - high);
+                const float dest_bot   = hy + hh * (1.0f - low);
+                if(src_bottom > src_top) {
+                    DrawRectExtendGraphF(hx, dest_top, hx + hw, dest_bot, 0, src_top, img_w, src_bottom - src_top, heart_, TRUE);
+                }
+            };
 
-            if(img_h > 0 && ratio > 0.0f) {
-                const int   src_y  = static_cast<int>(static_cast<float>(img_h) * (1.0f - ratio));
-                const float dest_y = hy + hh * (1.0f - ratio);
-                DrawRectExtendGraphF(hx, dest_y, hx + hw, hy + hh, 0, src_y, img_w, img_h - src_y, heart_, TRUE);
+            // 消えた所は、ハートの大きさが分かる程度にうっすら形だけ残す
+            SetDrawBlendMode(DX_BLENDMODE_ALPHA, 45);
+            DrawExtendGraphF(hx, hy, hx + hw, hy + hh, heart_empty_, TRUE);
+
+            // 今減ったばかりの所は白く光らせる(この部分が上から少しずつ消えていく)
+            const float trail = std::clamp(state.trail_hp_ / max_hp, 0.0f, 1.0f);
+            if(trail > ratio) {
+                SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+                drawHeartPart(ratio, trail);
+                SetDrawBlendMode(DX_BLENDMODE_ADD, 255);
+                drawHeartPart(ratio, trail);
             }
+
+            // 残っている体力
+            SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+            drawHeartPart(0.0f, ratio);
         }
 
         // 体力の数字(ハートの左)。脱落したら数字の代わりに「脱落」を出す
@@ -329,7 +370,9 @@ void HUD::drawMarkers(const std::vector<PlayerPtr>& characters)
 }
 
 //---------------------------------------------------------------------------
-// 操作の案内：「E つかむ」(掴める物の上で点滅) / 「E なげる」(頭上)
+// 操作の案内：押すキーの画像だけを出す(文字は出さない)
+//  掴める物に触れている時：その物の上に [E]
+//  持っている時          ：頭上の表示名の右に [E]
 //---------------------------------------------------------------------------
 void HUD::drawPrompts(const std::vector<PlayerPtr>& characters)
 {
@@ -343,7 +386,7 @@ void HUD::drawPrompts(const std::vector<PlayerPtr>& characters)
             continue;
         }
         if(state_machine->CanThrow()) {
-            // 持っている：頭上の表示の右に「E なげる」
+            // 持っている：頭上の表示名の右に [E](投げられる)
             float height = 22.0f;
             if(auto mover = character->GetComponent<ComponentCharacterPhysics>()) {
                 height = mover->GetHeight();
@@ -351,44 +394,51 @@ void HUD::drawPrompts(const std::vector<PlayerPtr>& characters)
             const float3 head   = character->GetTranslate() + float3(0.0f, height + 4.0f, 0.0f);
             const VECTOR screen = ConvWorldPosToScreenPos(VGet(head.x, head.y, head.z));
             if(screen.z > 0.0f && screen.z < 1.0f) {
-                drawKeyPrompt(screen.x + px(100.0f), screen.y - px(20.0f), "E", u8"なげる", 255);
+                drawKey("E", screen.x + px(58.0f), screen.y - px(30.0f), px(isKeyPressPhase() ? 40.0f : 46.0f), isKeyPressPhase());
             }
         }
         else if(state_machine->CanStartGrab()) {
-            // 掴める物に触れている：その物の上で「E つかむ」を点滅させる
+            // 掴める物に触れている：その物の上に [E](持ち上げられる)
             if(auto target = state_machine->GetGrabCandidate()) {
                 const float3 pos    = target->GetTranslate();
                 const VECTOR screen = ConvWorldPosToScreenPos(VGet(pos.x, pos.y, pos.z));
                 if(screen.z > 0.0f && screen.z < 1.0f) {
-                    const float blink = 0.5f + 0.5f * sinf(time_ * 10.0f);
-                    drawKeyPrompt(screen.x, screen.y - px(56.0f), "E", u8"つかむ", static_cast<int>(130.0f + 125.0f * blink));
+                    // 押した形の時は少し縮めて、「押す → 戻す」の動きを分かりやすくする
+                    drawKey("E", screen.x, screen.y - px(52.0f), px(isKeyPressPhase() ? 50.0f : 58.0f), isKeyPressPhase());
                 }
             }
         }
     }
 }
 
-void HUD::drawKeyPrompt(float x, float y, const char* key, const char* text, int alpha)
+float HUD::drawKey(const std::string& key, float x, float y, float height, bool pressed, int alpha)
 {
-    const float key_size = px(34.0f);
-    const float gap      = px(8.0f);
-    const float text_w   = textWidth(text, font_prompt_);
-    const float total    = key_size + gap + text_w;
-    const float left     = x - total * 0.5f;
+    auto it = keys_.find(key);
+    if(it == keys_.end()) {
+        return 0.0f;
+    }
+    const int image = pressed ? it->second.down_ : it->second.up_;
+    if(image == -1) {
+        return 0.0f;
+    }
+
+    int img_w = 0;
+    int img_h = 0;
+    GetGraphSize(image, &img_w, &img_h);
+    if(img_h <= 0) {
+        return 0.0f;
+    }
+    const float width = height * static_cast<float>(img_w) / static_cast<float>(img_h);
 
     SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
-
-    // キー(白い角丸の四角に黒い文字)
-    const float r = px(6.0f);
-    DrawRoundRectAA(left - px(2), y - key_size * 0.5f - px(2), left + key_size + px(2), y + key_size * 0.5f + px(2), r, r, 8, GetColor(0, 0, 0), TRUE);
-    DrawRoundRectAA(left, y - key_size * 0.5f, left + key_size, y + key_size * 0.5f, r, r, 8, GetColor(255, 255, 255), TRUE);
-    const float key_w = textWidth(key, font_prompt_);
-    DrawStringFToHandle(left + (key_size - key_w) * 0.5f, y - px(15.0f), key, GetColor(20, 20, 20), font_prompt_, GetColor(255, 255, 255));
-
-    // 説明
-    DrawStringFToHandle(left + key_size + gap, y - px(15.0f), text, GetColor(255, 255, 255), font_prompt_, GetColor(0, 0, 0));
-
+    DrawExtendGraphF(x - width * 0.5f, y - height * 0.5f, x + width * 0.5f, y + height * 0.5f, image, TRUE);
     SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+    return width;
+}
+
+bool HUD::isKeyPressPhase() const
+{
+    return fmodf(time_, KEY_PRESS_CYCLE) >= KEY_PRESS_CYCLE * 0.5f;
 }
 
 //---------------------------------------------------------------------------
@@ -396,16 +446,63 @@ void HUD::drawKeyPrompt(float x, float y, const char* key, const char* text, int
 //---------------------------------------------------------------------------
 void HUD::drawControls()
 {
-    const char* text = u8"WASD：移動　Space：ジャンプ　E：つかむ／なげる";
-    const float x    = px(20.0f);
-    const float y    = px(20.0f);
-    const float w    = textWidth(text, font_small_) + px(24.0f);
-    const float h    = px(32.0f);
+    // 試合開始からしばらくしたら消す(慣れた人には邪魔になるため)
+    const float remain = CONTROLS_SHOW_TIME - time_;
+    if(remain <= 0.0f) {
+        return;
+    }
+    const int alpha = static_cast<int>(255.0f * std::min(remain / CONTROLS_FADE_TIME, 1.0f));
 
-    SetDrawBlendMode(DX_BLENDMODE_ALPHA, 140);
-    DrawRoundRectAA(x, y, x + w, y + h, px(8), px(8), 8, GetColor(0, 0, 0), TRUE);
+    // [W][A][S][D] 移動   [Space] ジャンプ   [E] つかむ・なげる
+    struct Entry
+    {
+        std::vector<const char*> keys;
+        const char*              text;
+    };
+    const Entry entries[] = {
+        {{"W", "A", "S", "D"}, u8"移動"},
+        {{"Space"}, u8"ジャンプ"},
+        {{"E"}, u8"つかむ・なげる"},
+    };
+
+    const float key_h = px(34.0f);
+    const float y     = px(40.0f);
+    float       x     = px(24.0f);
+
+    // 背景
+    float total = 0.0f;
+    for(auto& entry : entries) {
+        for(const char* key : entry.keys) {
+            auto it = keys_.find(key);
+            if(it != keys_.end() && it->second.up_ != -1) {
+                int w = 0, h = 0;
+                GetGraphSize(it->second.up_, &w, &h);
+                total += key_h * static_cast<float>(w) / static_cast<float>(std::max(h, 1)) + px(2.0f);
+            }
+        }
+        total += px(6.0f) + textWidth(entry.text, font_small_) + px(22.0f);
+    }
+    SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha * 140 / 255);
+    DrawRoundRectAA(x - px(10), y - key_h * 0.5f - px(8), x + total, y + key_h * 0.5f + px(8), px(10), px(10), 8, GetColor(0, 0, 0), TRUE);
+
+    for(auto& entry : entries) {
+        for(const char* key : entry.keys) {
+            auto  it    = keys_.find(key);
+            float width = 0.0f;
+            if(it != keys_.end() && it->second.up_ != -1) {
+                int w = 0, h = 0;
+                GetGraphSize(it->second.up_, &w, &h);
+                width = key_h * static_cast<float>(w) / static_cast<float>(std::max(h, 1));
+            }
+            drawKey(key, x + width * 0.5f, y, key_h, false, alpha);
+            x += width + px(2.0f);
+        }
+        x += px(6.0f);
+        SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+        drawText(x, y - px(11.0f), entry.text, GetColor(255, 255, 255), font_small_);
+        x += textWidth(entry.text, font_small_) + px(22.0f);
+    }
     SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-    drawText(x + px(12), y + px(6), text, GetColor(255, 255, 255), font_small_);
 }
 
 //===========================================================================
