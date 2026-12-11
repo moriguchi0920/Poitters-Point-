@@ -53,6 +53,8 @@ bool PoittersPoint_Stage::Init()
     is_win_       = false;
     result_timer_ = 0.0f;
     cpu_count_    = 0;
+    last_standing_.clear();
+    last_result_ = {};
     timer_.SetMaxTime(MATCH_TIME);
     timer_.Init();    // 残り時間を制限時間にする
 
@@ -319,66 +321,112 @@ void PoittersPoint_Stage::GUI()
 
 //! @brief 勝敗の判定
 //!
-//! ルール
-//!  - 操作プレイヤーが脱落した                     → 負け
-//!  - 操作プレイヤー以外が全員脱落した(1人残った)  → 勝ち
-//!  - 時間切れ: 生存者の中で操作プレイヤーのHPが一番多ければ勝ち(同じHPなら勝ち)、少なければ負け
+//! ルール(仕様: 生存者が1人になるまで投げ合う。操作プレイヤーが倒れても試合は続く)
+//!  - まだ戦えるキャラクターが1人になった                → その1人が勝ち
+//!  - 最後の数人が同じフレームに倒れた(爆発など)        → 直前まで戦えていた全員が同列1位
+//!  - 時間切れ: まだ戦えるキャラクターの中で残り体力が一番多い人が勝ち。同点なら全員が同列1位(仕様 Q1)
 void PoittersPoint_Stage::updateJudge()
 {
-    auto player = std::dynamic_pointer_cast<Player>(player_.lock());
+    auto standing = getStandingCharacters();
 
-    bool decided = false;
+    std::vector<PlayerPtr> winners;
+    MatchResult::Reason    reason = MatchResult::Reason::LastOne;
 
-    if(!player || !player->IsAlive()) {
-        // 自分が脱落
-        is_win_ = false;
-        decided = true;
-    }
-    else if(countAlive() <= 1) {
-        // 自分だけが生き残った
-        is_win_ = true;
-        decided = true;
-    }
-    else if(timer_.IsTimeUp()) {
-        // 時間切れ: 生存者のHPで比べる
-        float my_hp    = 0.0f;
-        float other_hp = 0.0f;    // 自分以外の生存者の最大HP
-        for(auto& character : Scene::Object::GetArray<Player>()) {
-            if(!character->IsAlive()) {
-                continue;
-            }
-            float hp = 0.0f;
-            if(auto hp_cmp = character->GetComponent<ComponentHitPoints>()) {
-                hp = hp_cmp->GetHitPoints();
-            }
-            if(character == player) {
-                my_hp = hp;
-            }
-            else {
-                other_hp = std::max(other_hp, hp);
+    if(standing.size() <= 1) {
+        if(standing.size() == 1) {
+            winners = standing;
+        }
+        else {
+            // 全員が同時に倒れた: 前のフレームまで戦えていた全員を同列1位にする
+            for(auto& weak : last_standing_) {
+                if(auto character = std::dynamic_pointer_cast<Player>(weak.lock())) {
+                    winners.push_back(character);
+                }
             }
         }
-        is_win_ = (other_hp <= my_hp);
-        decided = true;
+    }
+    else if(timer_.IsTimeUp()) {
+        // 時間切れ: 残り体力で比べる
+        // 画面に表示している整数の値で比べる(見た目が同じHPなら同点として扱う)
+        reason      = MatchResult::Reason::TimeUp;
+        auto hpOf   = [](const PlayerPtr& character) {
+            auto hp = character->GetComponent<ComponentHitPoints>();
+            return hp ? static_cast<int>(ceilf(hp->GetHitPoints())) : 0;
+        };
+        int max_hp = 0;
+        for(auto& character : standing) {
+            max_hp = std::max(max_hp, hpOf(character));
+        }
+        for(auto& character : standing) {
+            if(hpOf(character) == max_hp) {
+                winners.push_back(character);
+            }
+        }
+    }
+    else {
+        // 試合続行。同時に倒れた時のために、今戦えているキャラクターを覚えておく
+        last_standing_.assign(standing.begin(), standing.end());
+        return;
     }
 
-    if(decided) {
-        game_state_   = GameState::Result;
-        result_timer_ = 0.0f;
-        timer_.SetPause(true);
+    // 決着
+    last_result_ = makeResult(reason, winners);
+
+    auto player = player_.lock();
+    is_win_     = std::any_of(winners.begin(), winners.end(), [&](const PlayerPtr& w) { return w == player; });
+
+    game_state_   = GameState::Result;
+    result_timer_ = 0.0f;
+    timer_.SetPause(true);
+}
+
+//! @brief まだ戦えるキャラクターの一覧を取得する
+std::vector<PlayerPtr> PoittersPoint_Stage::getStandingCharacters()
+{
+    std::vector<PlayerPtr> standing;
+    for(auto& character : Scene::Object::GetArray<Player>()) {
+        if(!character->IsAlive()) {
+            continue;    // 脱落処理が始まっている
+        }
+        auto hp = character->GetComponent<ComponentHitPoints>();
+        if(hp && hp->IsDead()) {
+            continue;    // HPが0になり、脱落処理を待っている
+        }
+        standing.push_back(character);
     }
+    return standing;
 }
 
 //! @brief 生存しているキャラクターの数を数える
 int PoittersPoint_Stage::countAlive() const
 {
-    int count = 0;
-    for(auto& character : Scene::Object::GetArray<Player>()) {
-        if(character->IsAlive()) {
-            count++;
-        }
+    return static_cast<int>(getStandingCharacters().size());
+}
+
+//! @brief 勝者の一覧から試合結果を作る
+MatchResult PoittersPoint_Stage::makeResult(MatchResult::Reason reason, const std::vector<PlayerPtr>& winners) const
+{
+    MatchResult result;
+    result.reason_ = reason;
+    for(auto& character : winners) {
+        MatchResult::Winner winner;
+        winner.label_    = getCharacterLabel(character);
+        winner.type_     = character->GetCharacterType();
+        winner.is_human_ = (character == player_.lock());
+        result.winners_.push_back(winner);
     }
-    return count;
+    return result;
+}
+
+//! @brief キャラクターの表示名
+//! @note  脱落処理で ComponentPlayerState が外されることがあるため、操作プレイヤーかどうかは player_ と比べて判断する
+//! @todo  4人対戦(ToDo A4)で人間が複数になったら、何Pかをキャラクターに持たせて "1P"〜"4P" にする
+std::string PoittersPoint_Stage::getCharacterLabel(const PlayerPtr& character) const
+{
+    if(character == player_.lock()) {
+        return "1P";
+    }
+    return std::string(character->GetName());
 }
 
 //! @brief 描画(UI)
@@ -428,12 +476,37 @@ void PoittersPoint_Stage::LateDraw()
     // 勝敗(画面中央)
     //---------------------------------------------------------------
     if(game_state_ != GameState::Playing) {
+        // 画面の横中央に描く(y は 1280x720 基準)
+        auto drawTextCenter = [&](float y, unsigned int color, const std::string& text) {
+            float width = static_cast<float>(GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()))) / ADJUST_X;
+            drawText(640.0f - width * 0.5f, y, color, text.c_str());
+        };
+
+        // 時間切れで決着した時は、その理由を上に出す
+        if(last_result_.reason_ == MatchResult::Reason::TimeUp) {
+            SetFontSize(static_cast<int>(48 * ADJUST_X));
+            drawTextCenter(210.0f, white, "TIME UP");
+        }
+
+        // 勝者(同列1位なら全員) 例: "1P WIN!" / "CPU1 & CPU3 WIN!"
+        std::string winners;
+        for(auto& winner : last_result_.winners_) {
+            if(!winners.empty()) {
+                winners += " & ";
+            }
+            winners += winner.label_;
+        }
         SetFontSize(static_cast<int>(96 * ADJUST_X));
+        // ※勝者がいないのは試合開始直後に全員が同時に倒れた時だけ
+        drawTextCenter(290.0f, GetColor(255, 220, 60), winners.empty() ? std::string("DRAW") : winners + " WIN!");
+
+        // 操作プレイヤーの勝ち負け(人間が1人の間の仮表示。4人対戦 A4 / ゲームセット画面 A11 で見直す)
+        SetFontSize(static_cast<int>(40 * ADJUST_X));
         if(is_win_) {
-            drawText(470.0f, 300.0f, GetColor(255, 220, 60), "WIN!");
+            drawTextCenter(410.0f, GetColor(255, 220, 60), "YOU WIN!");
         }
         else {
-            drawText(420.0f, 300.0f, GetColor(120, 160, 255), "LOSE...");
+            drawTextCenter(410.0f, GetColor(120, 160, 255), "YOU LOSE...");
         }
     }
 
