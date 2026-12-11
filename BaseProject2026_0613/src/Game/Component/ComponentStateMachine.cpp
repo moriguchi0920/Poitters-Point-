@@ -124,7 +124,7 @@ bool ComponentStateMachine::FinishGrab()
     can_throw_ = false;
     if(auto object = grabbing_object_ptr_.lock()) {
         if(auto grabbable = object->GetComponent<ComponentGrabbable>()) {
-            grabbable->Hold(GetOwner()->SharedThis());
+            grabbable->Hold(GetOwner()->SharedThis(), GetHandBoneName());
             can_throw_ = grabbable->IsHeld();
         }
     }
@@ -182,6 +182,13 @@ float ComponentStateMachine::GetLiftTimeRatio() const
     if(auto character = dynamic_cast<const PoittersPoint::Player*>(GetOwner()))
         return character->GetLiftTimeRatio();
     return 1.0f;
+}
+
+std::string_view ComponentStateMachine::GetHandBoneName() const
+{
+    if(auto character = dynamic_cast<const PoittersPoint::Player*>(GetOwner()))
+        return character->GetCharacterStatus().hand_bone_;
+    return "mixamorig:RightHand";
 }
 
 //============================================================================

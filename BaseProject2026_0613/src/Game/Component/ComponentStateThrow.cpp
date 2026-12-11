@@ -6,6 +6,16 @@
 #include <Game/Component/ComponentStateMachine.h>
 #include <Game/Object/PoittersPoint_Player.h>
 
+namespace {
+//! @brief 上半身だけのアニメーションを再生する起点のボーン名(キャラクターのモデルごとに違う)
+std::string_view GetUpperBodyBoneName(const Object* owner)
+{
+    if(auto character = dynamic_cast<const PoittersPoint::Player*>(owner))
+        return character->GetCharacterStatus().upper_body_bone_;
+    return "mixamorig:Spine";
+}
+}    // namespace
+
 void ComponentStateThrow::Init()
 {
     __super::Init();
@@ -18,7 +28,7 @@ void ComponentStateThrow::Init()
     if(auto model = GetOwner()->GetComponent<ComponentModel>()) {
         if(is_in_air_) {
             // 空中投げ：ThrowFast を上半身のみで再生
-            model->PlayAnimationEx("throw_fast", "mixamorig:Spine", false);
+            model->PlayAnimationEx("throw_fast", GetUpperBodyBoneName(GetOwner()), false);
         }
         else {
             // 地上投げ：通常版を全身で再生
@@ -115,7 +125,7 @@ bool ComponentStateThrow::IsMotionEnd() const
 
     // アニメーションが止まっているか(空中投げは上半身レイヤーの再生終了も待つ)
     if(auto model = GetOwner()->GetComponent<ComponentModel>()) {
-        return !model->IsPlaying() && !model->IsExPlaying("mixamorig:Spine");
+        return !model->IsPlaying() && !model->IsExPlaying(GetUpperBodyBoneName(GetOwner()));
     }
     return true;
 }

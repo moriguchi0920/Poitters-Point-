@@ -12,11 +12,30 @@
 #include "Game/Component/ComponentStateThrow.h"
 #include "Game/Component/ComponentStateDown.h"
 #include "Game/Component/ComponentStateDead.h"
+#include "Game/System/PoittersPoint_PhysicsHelper.h"
 
 #include <System/Scene.h>
 #include <System/Component/ComponentModel.h>
 
 namespace PoittersPoint {
+
+PlayerPtr Player::Spawn(CharacterType type, std::string_view name, const float3& position)
+{
+    // データ(モデル・体力など)は Init で使うため、初期化を遅らせて作成し、データを渡してから初期化する
+    auto character = Scene::Object::CreateDelayInitialize<Player>();
+    character->SetCharacterStatus(GetCharacterData(type));
+
+    character->Init();
+    assert("継承先のInit()にて__super::Init()を入れてください." && character->GetStatus(Object::StatusBit::Initialized));
+
+    if(!name.empty()) {
+        character->SetName(std::string(name));
+    }
+
+    // 物理ボディを持つので SetTranslate ではなく Warp で位置を変える
+    PhysicsHelper::Warp(character.get(), position);
+    return character;
+}
 
 bool Player::Init()
 {
@@ -28,8 +47,8 @@ bool Player::Init()
     // (生成後に位置を変える時は PhysicsHelper::Warp を使う)
     SetTranslate({0, 8, 0});
 
-    // アニメーションは SetCharacterStatus で設定する
-    AddComponent<ComponentModel>(model_path_)->SetScaleAxisXYZ(local_scale_);
+    // モデル・アニメーション・スケールはキャラクターのデータから設定する
+    AddComponent<ComponentModel>(data_.model_path_)->SetAnimation(data_.anims_)->SetScaleAxisXYZ(data_.local_scale_);
 
     // 当たり判定・重力・移動は ComponentPhysics(カプセル)に一本化
     AddComponent<ComponentCharacterPhysics>()->Setup(3.8f, 22.0f, ComponentPhysics::CollisionType::PLAYER);
@@ -38,7 +57,7 @@ bool Player::Init()
     AddComponent<ComponentGrabbable>()->SetLiftTime(0.5f);
 
     // 体力を管理するコンポーネントを追加
-    AddComponent<ComponentHitPoints>()->SetMaxAndCurrentHP(5.0f);
+    AddComponent<ComponentHitPoints>()->SetMaxAndCurrentHP(data_.max_hp_);
 
     // ステートマシン(プレイヤー入力/CPU)は生成側のStageで付与する
     return true;
@@ -213,22 +232,9 @@ const ObjectWeakPtr& Player::GetEyeSightTarget() const
 
 void Player::SetCharacterStatus(const CharacterData& data)
 {
-    // 代入
-    model_path_      = data.model_path_;
-    anims_           = data.anims_;
-    local_scale_     = data.local_scale_;
-    move_speed_      = data.move_speed_;
-    throw_power_     = data.throw_power_;
-    lift_time_ratio_ = data.lift_time_ratio_;
-    // 入力されたアニメーションとスケールをモデルに反映する
-    if(auto model = GetComponent<ComponentModel>()) {
-        model->SetAnimation(anims_)->SetScaleAxisXYZ(local_scale_);
-    }
-}
-
-float Player::GetMoveSpeed()
-{
-    return move_speed_;
+    // Init 後に変えても、作成済みのモデルや体力には反映されない
+    assert(!GetStatus(Object::StatusBit::Initialized) && "SetCharacterStatus は Init より前に呼んでください(Player::Spawn を使ってください)");
+    data_ = data;
 }
 
 }    // namespace PoittersPoint

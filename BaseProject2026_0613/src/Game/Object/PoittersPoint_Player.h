@@ -4,35 +4,26 @@
 //! @brief  PoittersPoint_Player
 //---------------------------------------------------------------------------
 #include <System/Scene.h>
+#include "Game/System/PoittersPoint_CharacterData.h"
 
 class ComponentGrabbable;
 namespace PoittersPoint {
 // namespace PoittersPoint
-
-struct CharacterData
-{
-    std::string                  model_path_;
-    std::vector<Animation::Desc> anims_;
-    float3                       local_scale_;
-    float                        move_speed_;
-    float                        throw_power_;
-    float                        lift_time_ratio_;
-    CharacterData(std::string model_path, std::vector<Animation::Desc> anims, float3 local_scale, float move_speed, float throw_power, float lift_time_ratio)
-        : model_path_(model_path)
-        , anims_(anims)
-        , local_scale_(local_scale)
-        , move_speed_(move_speed)
-        , throw_power_(throw_power)
-        , lift_time_ratio_(lift_time_ratio)
-    {
-    }
-};
 
 USING_PTR(Player);
 class Player : public Object
 {
 public:
     BP_OBJECT_DECL(Player, "PoittersPoint::Player");
+
+    //! @brief キャラクターを作成する(プレイヤーとCPUの両方で使用する)
+    //! @details キャラクターのデータ(モデル・性能)を Init より前に渡してから初期化する。
+    //!          キャラクターは必ずこの関数で作ること(Scene::Object::Create<Player>() だと騎士のデータで作られる)
+    //! @param type     キャラクターの種類
+    //! @param name     オブジェクト名(空なら "Player")
+    //! @param position 出現位置
+    //! @return 作成したキャラクター。操作(ComponentPlayerState)/CPU(ComponentCPUState)のステートマシンは呼び出し側で付ける
+    static PlayerPtr Spawn(CharacterType type, std::string_view name, const float3& position);
 
     //! @brief 初期化
     //! @return 初期化終了
@@ -50,17 +41,24 @@ public:
     //! @brief 視線判定で捕らえた一番近い掴み可能対象を取得する
     const ObjectWeakPtr& GetEyeSightTarget() const;
 
-    //! @brief ステータスデータを入力する(プレイヤーとCPUの両方で使用する)
+    //! @brief キャラクターのデータを設定する
+    //! @attention Init より前にしか設定できない(モデルや体力は Init で作るため)。通常は Spawn を使う
     void SetCharacterStatus(const CharacterData& data);
 
+    //! @brief キャラクターのデータを取得する
+    const CharacterData& GetCharacterStatus() const { return data_; }
+
+    //! @brief キャラクターの種類を取得する
+    CharacterType GetCharacterType() const { return data_.type_; }
+
     //! @brief 移動スピードを取得する
-    float GetMoveSpeed();
+    float GetMoveSpeed() const { return data_.move_speed_; }
 
     //! @brief 投げる力の倍率を取得する
-    float GetThrowPower() const { return throw_power_; }
+    float GetThrowPower() const { return data_.throw_power_; }
 
     //! @brief 持ち上げ時間の倍率を取得する
-    float GetLiftTimeRatio() const { return lift_time_ratio_; }
+    float GetLiftTimeRatio() const { return data_.lift_time_ratio_; }
 
     //! @brief 生存しているか(脱落処理が始まったらfalse)
     //! カメラの生存者判定やステージの勝敗判定で使う
@@ -86,23 +84,9 @@ private:
     // 掴める方向(正面からの角度・度)。距離は「体が触れていること」で判定する
     float grab_half_angle_ = 60.0f;
 
-    // モデルのファイルパス
-    std::string model_path_ = "data/Game/Models/Player/Player.mv1";
-
-    // アニメーションの名前、ファイルパス、アニメーションのファイル内番号、再生速度のセットの配列(BP)
-    // {設定したい名前、ファイルパス、アニメーション番号、再生速度}で入力する
-    // あとはモデルのSetAnimation関数の引数に入れる形で組み込める
-    std::vector<Animation::Desc> anims_;
-
-    // モデルのサイズが合わない場合のスケール行列設定用
-    float3 local_scale_ = {0.11f, 0.11f, 0.11f};
-    // 移動スピード
-    float move_speed_ = 0.3f;
-    // 投げたオブジェクトがどのくらいの倍率で飛距離が増すか(1.0を基準？必要なければ削除予定)
-    float throw_power_ = 1.0f;
-    // オブジェクトを持ち上げる時にかかる時間に対してかける倍率(1.0でそのオブジェクトのデフォルトの時間がかかるとする)
-    // 力が強い設定のキャラクターの場合値が小さくなる
-    float lift_time_ratio_ = 1.0f;
+    // キャラクターのデータ(モデル・アニメーション・性能)。中身は PoittersPoint_CharacterData.cpp で決める
+    // Spawn を使わずに作られた時(GUIからの生成など)は騎士のデータになる
+    CharacterData data_ = GetCharacterData(CharacterType::Knight);
 };
 
 }    // namespace PoittersPoint
