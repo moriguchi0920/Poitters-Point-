@@ -6,6 +6,7 @@
 #include <System/Scene.h>
 #include "Game/System/PoittersPoint_Timer.h"
 #include "Game/System/PoittersPoint_CharacterData.h"
+#include "Game/System/PoittersPoint_HUD.h"
 
 #include <string>
 #include <vector>
@@ -67,8 +68,11 @@ public:
     //! @brief 更新
     void Update() override;
 
+    //! @brief 終了(HUD の画像・フォントを解放する)
+    void Exit() override;
+
     //! @brief 描画(UI)
-    //! 残り時間・残り人数・自分のHP・勝敗の表示
+    //! 残り時間・HUD(体力の枠・頭上の表示・操作の案内)・勝敗の表示
     void LateDraw() override;
 
     //! @brief GUI表示
@@ -115,6 +119,8 @@ private:
     std::string getCharacterLabel(const PlayerPtr& character) const;
 
     int cpu_count_ = 0;    //!< これまでに生成したCPUの数(名前付け用)
+
+    HUD hud_;    //!< 試合中の画面表示(体力の枠・頭上の 1P / CPU 表示・操作の案内)
 
     //---------------------------------------------------------------
     // 試合の進行

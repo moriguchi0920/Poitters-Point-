@@ -64,6 +64,26 @@ public:
     //! カメラの生存者判定やステージの勝敗判定で使う
     bool IsAlive() const;
 
+    //------------------------------------------------------------------
+    //! @name 参加枠 (HUD の並び順・色、頭上の 1P / CPU 表示に使う)
+    //------------------------------------------------------------------
+    //@{
+    //! @brief 参加枠を設定する
+    //! @param slot     枠の番号(0 から。HUD の並び順と色を決める)
+    //! @param label    表示名("1P" / "CPU1" など)
+    //! @param is_human 人間が操作しているか
+    void SetEntry(int slot, std::string_view label, bool is_human);
+
+    //! @brief 枠の番号(設定されていなければ -1)
+    int GetSlot() const { return slot_; }
+
+    //! @brief 表示名(設定されていなければオブジェクト名)
+    std::string GetLabel() const;
+
+    //! @brief 人間が操作しているか
+    bool IsHuman() const { return is_human_; }
+    //@}
+
 private:
     //! @brief 脱落できる状態になっていれば脱落処理を始める
     //! HPが0になった瞬間に脱落させると、持ち上げ・投げの途中で物が手に残ったり、
@@ -77,6 +97,11 @@ private:
 
     // 脱落処理を始めたか
     bool is_dead_ = false;
+
+    // 参加枠(SetEntry で設定する)
+    int         slot_     = -1;
+    std::string label_;
+    bool        is_human_ = false;
 
     // 視線判定で捕らえた一番近い掴み可能対象
     ObjectWeakPtr eyesight_target_;

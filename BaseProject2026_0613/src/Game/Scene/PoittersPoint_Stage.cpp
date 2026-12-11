@@ -40,6 +40,9 @@ namespace PoittersPoint {
 //! @return 初期化済み
 bool PoittersPoint_Stage::Init()
 {
+    // 画面表示(体力の枠など)の画像・フォントを読み込む
+    hud_.Init();
+
     // 最初に1回動作する
     // ただし trueを返さなければ Initに何回も来る仕様。
 
@@ -81,6 +84,9 @@ bool PoittersPoint_Stage::Init()
     auto player = Player::Spawn(CharacterType::Knight, "", {0.0f, 8.0f, 0.0f});
     // プレイヤー入力用のステートマシンをここで付与する(Player::Initでは付与しない)
     player->AddComponent<ComponentPlayerState>();
+    // HUD の並び・色(1P は 0 番の枠)と頭上の表示名
+    // @todo 4人対戦(ToDo A4)で人間が複数になったら、何P かをここで割り当てる
+    player->SetEntry(0, "1P", true);
     // 勝敗判定のために操作プレイヤーを覚えておく
     player_ = player;
 
@@ -170,6 +176,9 @@ bool PoittersPoint_Stage::Init()
 //! @brief 更新
 void PoittersPoint_Stage::Update()
 {
+    // HUD の演出(被弾で揺れる・体力バーが遅れて減る など)
+    hud_.Update(GetDeltaTime());
+
     // ステージ外へ落ちた物・キャラクターを中央へ戻す
     RespawnFallenObjects();
 
@@ -423,10 +432,14 @@ MatchResult PoittersPoint_Stage::makeResult(MatchResult::Reason reason, const st
 //! @todo  4人対戦(ToDo A4)で人間が複数になったら、何Pかをキャラクターに持たせて "1P"〜"4P" にする
 std::string PoittersPoint_Stage::getCharacterLabel(const PlayerPtr& character) const
 {
-    if(character == player_.lock()) {
-        return "1P";
-    }
-    return std::string(character->GetName());
+    // 表示名はキャラクターが持っている(Player::SetEntry)
+    return character->GetLabel();
+}
+
+//! @brief 終了
+void PoittersPoint_Stage::Exit()
+{
+    hud_.Exit();
 }
 
 //! @brief 描画(UI)
@@ -457,20 +470,10 @@ void PoittersPoint_Stage::LateDraw()
     drawText(590.0f, 20.0f, (remain <= 10) ? GetColor(255, 80, 80) : white, buf);
 
     //---------------------------------------------------------------
-    // 残り人数・自分のHP(画面左上)
-    // ※HPの画像表示は別ブランチ(HPView)で作業中のため、ここでは文字で仮表示
-    // ※日本語はソースの文字コード(UTF-8)とDxLibの文字コードが合わず文字化けするため英字で表示
+    // HUD：画面下の体力の枠・頭上の 1P / CPU 表示・操作の案内
+    // 決着後は頭上の表示と案内を消して、勝敗の表示を見やすくする
     //---------------------------------------------------------------
-    SetFontSize(static_cast<int>(28 * ADJUST_X));
-    snprintf(buf, sizeof(buf), "ALIVE %d", countAlive());
-    drawText(30.0f, 20.0f, white, buf);
-
-    if(auto player = player_.lock()) {
-        if(auto hp = player->GetComponent<ComponentHitPoints>()) {
-            snprintf(buf, sizeof(buf), "HP %d / %d", static_cast<int>(ceilf(hp->GetHitPoints())), static_cast<int>(hp->GetMaxHitPoints()));
-            drawText(30.0f, 60.0f, white, buf);
-        }
-    }
+    hud_.Draw(game_state_ == GameState::Playing);
 
     //---------------------------------------------------------------
     // 勝敗(画面中央)
@@ -517,7 +520,10 @@ void PoittersPoint_Stage::LateDraw()
 void PoittersPoint_Stage::createCPU(const float3& position, CharacterType type)
 {
     cpu_count_++;
-    auto cpu_character = Player::Spawn(type, "CPU" + std::to_string(cpu_count_), position);
+    const std::string name          = "CPU" + std::to_string(cpu_count_);
+    auto              cpu_character = Player::Spawn(type, name, position);
+    // HUD の枠は 1P の後ろに並べる(CPU1 は 1 番の枠)
+    cpu_character->SetEntry(cpu_count_, name, false);
     // CPU用のステートマシンをここで付与する(Player::Initでは付与しない)
     cpu_character->AddComponent<ComponentCPUState>();
 }

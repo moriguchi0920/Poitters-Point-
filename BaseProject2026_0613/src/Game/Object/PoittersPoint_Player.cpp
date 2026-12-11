@@ -37,6 +37,21 @@ PlayerPtr Player::Spawn(CharacterType type, std::string_view name, const float3&
     return character;
 }
 
+void Player::SetEntry(int slot, std::string_view label, bool is_human)
+{
+    slot_     = slot;
+    label_    = label;
+    is_human_ = is_human;
+}
+
+std::string Player::GetLabel() const
+{
+    if(!label_.empty()) {
+        return label_;
+    }
+    return std::string(GetName());
+}
+
 bool Player::Init()
 {
     Super::Init();

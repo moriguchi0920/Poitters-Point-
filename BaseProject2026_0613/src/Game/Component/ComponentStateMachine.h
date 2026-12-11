@@ -48,6 +48,10 @@ public:
     void ClearGrabCandidate() { grab_candidate_.reset(); }
     //! @brief 掴み候補がいるか
     bool IsGrabTargetExist() const { return !grab_candidate_.expired(); }
+    //! @brief 掴み候補(いなければ nullptr)
+    ObjectPtr GetGrabCandidate() const { return grab_candidate_.lock(); }
+    //! @brief 今 StartGrab すれば持ち上げを始められるか(操作の案内表示に使う)
+    bool CanStartGrab() const;
 
     //! @brief 掴み候補の持ち上げを開始する
     bool StartGrab();
