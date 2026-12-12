@@ -54,13 +54,13 @@ std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable
     }
 
     //------------------------------------------------------------------
-    // パワー系
+    // パワー系(表示名は「武闘家」)
     //  仕様: 持ち上げ 早い / 体力 基準より多い / 移動 遅い / スライド 短い
     //        パッシブ あまり吹っ飛ばない / 必殺技 一定時間、周りの移動速度が下がる
     //------------------------------------------------------------------
     {
         auto& data    = table[static_cast<size_t>(CharacterType::Power)];
-        data          = MakePlaceholderData(CharacterType::Power, u8"パワー");
+        data          = MakePlaceholderData(CharacterType::Power, u8"武闘家");
         data.passive_ = PassiveType::HeavyBody;
         data.special_ = SpecialType::SlowField;
     }

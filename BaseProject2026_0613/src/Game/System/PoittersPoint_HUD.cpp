@@ -286,7 +286,30 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
         drawText(x + px(10), y - px(24), label.c_str(), color, font_label_);
 
         // キャラクター名
-        drawText(x + px(14), y + px(22), character->GetCharacterStatus().name_, GetColor(255, 255, 255), font_name_);
+        //  体力の数字(または「脱落」)の左端までに収まらない長い名前(魔法使い など)は横に縮めて描く
+        {
+            const char* name = character->GetCharacterStatus().name_;
+            int         hp_text_font = font_hp_;
+            const char* hp_text      = u8"脱落";
+            if(retired) {
+                hp_text_font = font_retire_;
+            }
+            else {
+                snprintf(buf, sizeof(buf), "%d", static_cast<int>(ceilf(current)));
+                hp_text = buf;
+            }
+            const float name_x    = x + px(14);
+            const float hp_left   = x + w - px(92.0f) - textWidth(hp_text, hp_text_font);
+            const float available = std::max(hp_left - px(6.0f) - name_x, px(10.0f));
+            const float name_w    = textWidth(name, font_name_);
+            if(name_w > available) {
+                const float scale_x = available / name_w;
+                DrawExtendStringFToHandle(name_x, y + px(22), scale_x, 1.0f, name, GetColor(255, 255, 255), font_name_);
+            }
+            else {
+                drawText(name_x, y + px(22), name, GetColor(255, 255, 255), font_name_);
+            }
+        }
 
         // ハート：体力が減った分だけ上から消える
         //  減った直後は白く光り、少し待ってから上から順に消えていく(体力バーと同じ動き)
@@ -637,12 +660,12 @@ void HUD::drawOffscreenArrows(const std::vector<PlayerPtr>& characters)
         }
         else {
             // カメラの後ろにいる時は、カメラの右・上方向で左右上下を決める
-            const VECTOR cam   = GetCameraPosition();
-            const VECTOR to    = VSub(VGet(center.x, center.y, center.z), cam);
+            const VECTOR cam     = GetCameraPosition();
+            const VECTOR to      = VSub(VGet(center.x, center.y, center.z), cam);
             const VECTOR right_v = GetCameraRightVector();
             const VECTOR up_v    = GetCameraUpVector();
-            dx = VDot(to, right_v);
-            dy = -VDot(to, up_v);
+            dx                   = VDot(to, right_v);
+            dy                   = -VDot(to, up_v);
         }
         const float len = sqrtf(dx * dx + dy * dy);
         if(len < 0.001f) {
@@ -665,16 +688,28 @@ void HUD::drawOffscreenArrows(const std::vector<PlayerPtr>& characters)
         const float    pulse = 1.0f + 0.12f * sinf(time_ * 8.0f);
 
         // 矢印(三角形。先が画面の外を指す)
-        const float tip   = px(18.0f) * pulse;
-        const float back  = px(10.0f);
-        const float half  = px(14.0f) * pulse;
-        const float nx    = -dy;
-        const float ny    = dx;
-        const float edge  = px(3.0f);
-        DrawTriangleAA(ax + dx * (tip + edge), ay + dy * (tip + edge), ax - dx * (back + edge) + nx * (half + edge), ay - dy * (back + edge) + ny * (half + edge),
-                       ax - dx * (back + edge) - nx * (half + edge), ay - dy * (back + edge) - ny * (half + edge), GetColor(0, 0, 0), TRUE);
-        DrawTriangleAA(ax + dx * tip, ay + dy * tip, ax - dx * back + nx * half, ay - dy * back + ny * half, ax - dx * back - nx * half,
-                       ay - dy * back - ny * half, color, TRUE);
+        const float tip  = px(18.0f) * pulse;
+        const float back = px(10.0f);
+        const float half = px(14.0f) * pulse;
+        const float nx   = -dy;
+        const float ny   = dx;
+        const float edge = px(3.0f);
+        DrawTriangleAA(ax + dx * (tip + edge),
+                       ay + dy * (tip + edge),
+                       ax - dx * (back + edge) + nx * (half + edge),
+                       ay - dy * (back + edge) + ny * (half + edge),
+                       ax - dx * (back + edge) - nx * (half + edge),
+                       ay - dy * (back + edge) - ny * (half + edge),
+                       GetColor(0, 0, 0),
+                       TRUE);
+        DrawTriangleAA(ax + dx * tip,
+                       ay + dy * tip,
+                       ax - dx * back + nx * half,
+                       ay - dy * back + ny * half,
+                       ax - dx * back - nx * half,
+                       ay - dy * back - ny * half,
+                       color,
+                       TRUE);
 
         // 表示名(矢印の内側)
         const std::string label = character->GetLabel();
@@ -695,8 +730,8 @@ void HUD::drawTimer(const Frame& frame)
     float      scale = 1.0f;
     if(hurry) {
         // 1秒の始めに大きく、すぐ元に戻す
-        const float t = static_cast<float>(remain) - frame.remain_time_;    // 0 → 1
-        scale += 0.25f * std::max(1.0f - t * 4.0f, 0.0f);
+        const float t  = static_cast<float>(remain) - frame.remain_time_;    // 0 → 1
+        scale         += 0.25f * std::max(1.0f - t * 4.0f, 0.0f);
     }
 
     // 背景
@@ -765,8 +800,8 @@ void HUD::drawTimeWarnings(const Frame& frame)
     // 「あと30秒!」の帯(右から入ってきて、左へ抜ける)
     const float since30 = 30.0f - remain;
     if(since30 >= 0.0f && since30 < HURRY_BANNER_TIME) {
-        const float in  = std::min(since30 / 0.3f, 1.0f);
-        const float out = std::max((since30 - (HURRY_BANNER_TIME - 0.3f)) / 0.3f, 0.0f);
+        const float in     = std::min(since30 / 0.3f, 1.0f);
+        const float out    = std::max((since30 - (HURRY_BANNER_TIME - 0.3f)) / 0.3f, 0.0f);
         const float offset = px(1280.0f) * ((1.0f - in) * (1.0f - in) - out * out);
         const float y      = px(190.0f);
 
@@ -812,7 +847,8 @@ void HUD::drawResult(const Frame& frame)
 
     // 紙吹雪(位置は番号と時間から決めるので、状態を持たなくてよい)
     if(t > 0.3f) {
-        static const unsigned colors[] = {GetColor(235, 60, 60), GetColor(60, 130, 245), GetColor(240, 200, 40), GetColor(60, 190, 80), GetColor(255, 255, 255)};
+        static const unsigned colors[] = {
+            GetColor(235, 60, 60), GetColor(60, 130, 245), GetColor(240, 200, 40), GetColor(60, 190, 80), GetColor(255, 255, 255)};
         auto random = [](int i, float k) {
             const float v = sinf(static_cast<float>(i) * 12.9898f + k * 78.233f) * 43758.5453f;
             return v - floorf(v);
@@ -881,8 +917,8 @@ void HUD::drawResult(const Frame& frame)
 
         // 操作プレイヤーの勝ち負け(人間が1人の間の仮表示。ゲームセット画面 A11 で見直す)
         const bool human_win = std::any_of(result.winners_.begin(), result.winners_.end(), [](const MatchResult::Winner& w) { return w.is_human_; });
-        drawTextCenter(px(640.0f), cy + px(54.0f), human_win ? "YOU WIN!" : "YOU LOSE...", human_win ? gold : GetColor(140, 170, 255), font_sub_, 1.0f,
-                       GetColor(0, 0, 0));
+        drawTextCenter(
+            px(640.0f), cy + px(54.0f), human_win ? "YOU WIN!" : "YOU LOSE...", human_win ? gold : GetColor(140, 170, 255), font_sub_, 1.0f, GetColor(0, 0, 0));
     }
 }
 
@@ -916,8 +952,16 @@ void HUD::drawRing(float x, float y, float radius, float thickness, float progre
         // 12時の位置から時計回り
         const float a0 = -DX_PI_F * 0.5f + DX_TWO_PI_F * progress * static_cast<float>(i) / static_cast<float>(count);
         const float a1 = -DX_PI_F * 0.5f + DX_TWO_PI_F * progress * static_cast<float>(i + 1) / static_cast<float>(count);
-        DrawQuadrangleAA(x + cosf(a0) * outer, y + sinf(a0) * outer, x + cosf(a1) * outer, y + sinf(a1) * outer, x + cosf(a1) * inner, y + sinf(a1) * inner,
-                         x + cosf(a0) * inner, y + sinf(a0) * inner, color, TRUE);
+        DrawQuadrangleAA(x + cosf(a0) * outer,
+                         y + sinf(a0) * outer,
+                         x + cosf(a1) * outer,
+                         y + sinf(a1) * outer,
+                         x + cosf(a1) * inner,
+                         y + sinf(a1) * inner,
+                         x + cosf(a0) * inner,
+                         y + sinf(a0) * inner,
+                         color,
+                         TRUE);
     }
 }
 

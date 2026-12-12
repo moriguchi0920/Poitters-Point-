@@ -5,6 +5,7 @@
 #include "PoittersPoint_Stage.h"
 #include "PoittersPoint_GameOver.h"
 #include "PoittersPoint_Clear.h"
+#include "PoittersPoint_CharacterSelect.h"
 #include "Game/Object/PoittersPoint_Player.h"
 #include "Game/Object/PoittersPoint_Ground.h"
 #include "Game/Object/PoittersPoint_Camera.h"
@@ -82,8 +83,9 @@ bool PoittersPoint_Stage::Init()
 #endif
 #if 1    //プレイヤー作成
     // キャラクターのデータ(モデル・性能)は PoittersPoint_CharacterData.cpp にまとめてある
-    // @todo キャラクターセレクトで選んだキャラクターを使う (ToDo A6)
-    auto player = Player::Spawn(CharacterType::Knight, "", {0.0f, 8.0f, 0.0f});
+    // キャラクターセレクトで選んだキャラクターを使う(0 番目の枠が 1P、1〜3 番目が CPU)
+    const auto& selection = PoittersPoint_CharacterSelect::GetLastSelection();
+    auto        player    = Player::Spawn(selection[0], "", {0.0f, 8.0f, 0.0f});
     // プレイヤー入力用のステートマシンをここで付与する(Player::Initでは付与しない)
     player->AddComponent<ComponentPlayerState>();
     // HUD の並び・色(1P は 0 番の枠)と頭上の表示名
@@ -143,9 +145,9 @@ bool PoittersPoint_Stage::Init()
     //}
 
     // CPUキャラクター(操作プレイヤーと合わせて4人対戦)
-    createCPU({40.0f, 8.0f, -30.0f});
-    createCPU({-45.0f, 8.0f, 25.0f});
-    createCPU({10.0f, 8.0f, 55.0f});
+    createCPU({40.0f, 8.0f, -30.0f}, selection[1]);
+    createCPU({-45.0f, 8.0f, 25.0f}, selection[2]);
+    createCPU({10.0f, 8.0f, 55.0f}, selection[3]);
 
     //for(int i = 0; i < 5; i++) {
     //    Scene::Object::Create<Bullet>();

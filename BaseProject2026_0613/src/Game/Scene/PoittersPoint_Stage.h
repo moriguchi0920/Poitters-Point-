@@ -106,9 +106,9 @@ private:
     enum class GameState
     {
         Countdown,    //!< 開始前のカウントダウン(3, 2, 1, GO!)。キャラクターは動けない
-        Playing,     //!< 試合中
-        Result,      //!< 勝敗が決まり、結果を表示中
-        Finished,    //!< シーン切り替えを要求済み
+        Playing,      //!< 試合中
+        Result,       //!< 勝敗が決まり、結果を表示中
+        Finished,     //!< シーン切り替えを要求済み
     };
     GameState game_state_   = GameState::Playing;
     bool      is_win_       = false;    //!< 操作プレイヤーが勝者に入っているか(Clear / GameOver の切り替え用。A11 で1つの画面にまとめる)
