@@ -99,7 +99,7 @@ private:
     bool is_dead_ = false;
 
     // 参加枠(SetEntry で設定する)
-    int         slot_     = -1;
+    int         slot_ = -1;
     std::string label_;
     bool        is_human_ = false;
 
