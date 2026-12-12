@@ -30,6 +30,7 @@ bool scene_fps = true;    //!< FPS状態
 bool scene_fps = false;    //!< FPS状態
 #endif
 bool  scene_pause   = false;    //!< ポーズ中
+bool  game_pause    = false;    //!< ゲームの一時停止中(ポーズメニュー。入力とシーンの Update は止めない)
 bool  scene_step    = false;    //!< 1フレームスキップ
 float scene_time    = 0.0f;     //!< タイマー
 float scene_overlap = 0.0f;     //!< シーン切り替えオーバーラップ
@@ -823,6 +824,7 @@ void Scene::ChangeNextScene()
     scene_change_next = false;
 
     scene_pause = false;    // ポーズ解除
+    game_pause  = false;    // ゲームの一時停止も解除
 }
 
 //! 現在アクティブなシーンを取得します
@@ -919,7 +921,8 @@ void Scene::PreUpdate()
 
             // ポーズ中
             bool is_pause = false;
-            if(obj->GetStatus(::Object::StatusBit::IsPause) || ((scene_pause && !scene_step) && !obj->GetStatus(::Object::StatusBit::DisablePause)))
+            if(obj->GetStatus(::Object::StatusBit::IsPause) ||
+               (((scene_pause && !scene_step) || game_pause) && !obj->GetStatus(::Object::StatusBit::DisablePause)))
                 is_pause = true;
 
             //if( !is_pause )
@@ -1351,6 +1354,16 @@ void Scene::GUI()
 bool Scene::IsPause()
 {
     return scene_pause && !scene_step;
+}
+
+void Scene::SetGamePause(bool pause)
+{
+    game_pause = pause;
+}
+
+bool Scene::IsGamePause()
+{
+    return game_pause;
 }
 
 float Scene::GetTime()

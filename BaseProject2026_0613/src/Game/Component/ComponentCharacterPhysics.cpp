@@ -50,7 +50,7 @@ void ComponentCharacterPhysics::PrePhysics()
 {
     __super::PrePhysics();
 
-    if(Scene::IsPause())
+    if(Scene::IsPause() || Scene::IsGamePause())
         return;
 
     const float dt      = GetDeltaTime();

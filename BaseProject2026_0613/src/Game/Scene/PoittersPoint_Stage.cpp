@@ -43,6 +43,7 @@ bool PoittersPoint_Stage::Init()
 {
     // 画面表示(体力の枠など)の画像・フォントを読み込む
     hud_.Init();
+    pause_popup_.Init();
 
     // 最初に1回動作する
     // ただし trueを返さなければ Initに何回も来る仕様。
@@ -180,6 +181,11 @@ bool PoittersPoint_Stage::Init()
 //! @brief 更新
 void PoittersPoint_Stage::Update()
 {
+    // 中断の確認を開いている間は、試合(残り時間・HUD の演出・キャラクター・物理)を止める
+    if(updatePausePopup()) {
+        return;
+    }
+
     // HUD の演出(被弾で揺れる・体力バーが遅れて減る など)
     hud_.Update(GetDeltaTime());
 
@@ -457,6 +463,36 @@ std::string PoittersPoint_Stage::getCharacterLabel(const PlayerPtr& character) c
 void PoittersPoint_Stage::Exit()
 {
     hud_.Exit();
+    pause_popup_.Exit();
+    Scene::SetGamePause(false);
+}
+
+bool PoittersPoint_Stage::updatePausePopup()
+{
+    // BackSpace で開く(決着がついた後は、結果の画面へ自動で進むので開かない)
+    if(!pause_popup_.IsOpen()) {
+        const bool can_pause = (game_state_ == GameState::Countdown || game_state_ == GameState::Playing);
+        if(!can_pause || !Input::IsKeyDown(KEY_INPUT_BACK)) {
+            return false;
+        }
+        pause_popup_.Open(u8"試合を中断しますか？", u8"キャラクター選択に戻ります", GetColor(240, 190, 60));
+        Scene::SetGamePause(true);
+    }
+
+    switch(pause_popup_.Update(GetDeltaTime())) {
+    case ConfirmPopup::Result::Yes:
+        // 中断してキャラクターセレクトへ(一時停止はシーンの切り替えで解除される)
+        game_state_ = GameState::Finished;
+        Scene::Change(Scene::GetScene<PoittersPoint_CharacterSelect>());
+        break;
+    case ConfirmPopup::Result::No:
+        // 試合に戻る
+        Scene::SetGamePause(false);
+        return false;
+    default:
+        break;
+    }
+    return true;
 }
 
 //! @brief 描画(UI)
@@ -481,6 +517,12 @@ void PoittersPoint_Stage::LateDraw()
     frame.result_      = &last_result_;
     frame.result_time_ = result_timer_;
     hud_.Draw(frame);
+
+    // 中断の案内(右上)と確認ポップアップ(一番手前)
+    if(game_state_ == GameState::Countdown || game_state_ == GameState::Playing) {
+        pause_popup_.DrawBackHint(u8"中断");
+    }
+    pause_popup_.Draw();
 }
 
 //! @brief キャラクターを動けなくする / 動けるようにする

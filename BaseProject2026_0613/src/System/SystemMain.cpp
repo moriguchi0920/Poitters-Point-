@@ -476,7 +476,7 @@ void SystemUpdate()
     // 物理シミュレーションを更新
     //----------------------------------------------------------
     float physics_time = delta_time_;
-    if(Scene::IsPause())
+    if(Scene::IsPause() || Scene::IsGamePause())
         physics_time = 0.0f;
 
     physics_engine_->update(physics_time);

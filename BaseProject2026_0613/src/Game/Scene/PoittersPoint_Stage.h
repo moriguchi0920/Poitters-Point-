@@ -7,6 +7,7 @@
 #include "Game/System/PoittersPoint_Timer.h"
 #include "Game/System/PoittersPoint_CharacterData.h"
 #include "Game/System/PoittersPoint_HUD.h"
+#include "Game/System/PoittersPoint_ConfirmPopup.h"
 #include "Game/System/PoittersPoint_MatchResult.h"
 
 #include <string>
@@ -98,6 +99,13 @@ private:
     int cpu_count_ = 0;    //!< これまでに生成したCPUの数(名前付け用)
 
     HUD hud_;    //!< 試合中の画面表示(体力の枠・頭上の 1P / CPU 表示・操作の案内)
+
+    //! 試合を中断してキャラクターセレクトに戻るかの確認(BackSpace で開く。開いている間は試合を一時停止する)
+    ConfirmPopup pause_popup_;
+
+    //! @brief 中断の確認を進める
+    //! @return 確認を開いている間は true(その間、試合は進めない)
+    bool updatePausePopup();
 
     //---------------------------------------------------------------
     // 試合の進行

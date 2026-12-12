@@ -575,7 +575,7 @@ void ComponentPhysics::PrePhysics()
     //----------------------------------------------------------
     // Jolt本体の mLinearDamping/mAngularDamping はこのバージョンでは
     // 剛体統合で適用されない（車両側のみ使用）ため、コンポーネント側で掛ける。
-    if(body_ && (linear_damping_ > 0.0f || angular_damping_ > 0.0f) && !Scene::IsPause()) {
+    if(body_ && (linear_damping_ > 0.0f || angular_damping_ > 0.0f) && !Scene::IsPause() && !Scene::IsGamePause()) {
         const float dt = GetDeltaTime();
         // Joltの睡眠しきい値(0.03)と近似。停止中のボディを減衰処理で無理に起こさないためのガード
         const float sleep_speed = 0.03f;

@@ -545,6 +545,14 @@ public:
     //! @retval false ポーズしていない
     static bool IsPause();
 
+    //! @brief ゲームの一時停止(ポーズメニュー用)を設定する
+    //! @details オブジェクトの更新と物理を止める。F1 のポーズと違い、キー入力とシーン自身の Update は止めない
+    //!          (シーンの Update でポーズメニューを動かすため)。シーンを切り替えると解除される
+    static void SetGamePause(bool pause);
+
+    //! @brief ゲームの一時停止中か
+    static bool IsGamePause();
+
     //! シーン内時間の取得
     //! @return シーンが始まってからの時間
     static float GetTime();

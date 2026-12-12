@@ -197,7 +197,7 @@ void ComponentEffect::Draw()
     if(!effect_status_.is(EffectBit::Initialized))
         return;
 
-    if(Scene::IsPause() || effect_status_.is(EffectBit::Paused)) {
+    if(Scene::IsPause() || Scene::IsGamePause() || effect_status_.is(EffectBit::Paused)) {
         SetSpeedPlayingEffekseer3DEffect(effect_play_handle_, 0.0f);
     }
     else {
