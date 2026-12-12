@@ -7,6 +7,7 @@
 #include <Game/Component/ComponentStateGrab.h>
 #include <Game/Component/ComponentStateThrow.h>
 #include <Game/Component/ComponentStatePlayerJump.h>
+#include <Game/Component/ComponentStateDodge.h>
 #include <Game/Component/ComponentGrabbable.h>
 #include <Game/Object/PoittersPoint_Player.h>
 
@@ -53,6 +54,28 @@ void ComponentPlayerState::Update()
         }
     }
 
+    // Shiftキー：回避(飛び込み)。押している移動キーの方向へ(押していなければ向いている方向へ)
+    // 物を持っている時・ジャンプ中などは回避できない(CanStartDodge で判定)
+    if(walk && (Input::IsKeyDown(KEY_INPUT_LSHIFT) || Input::IsKeyDown(KEY_INPUT_RSHIFT))) {
+        // 移動キーの向きは歩き(ComponentStateControllerWalk)と同じ
+        float3 dir{0, 0, 0};
+        if(Input::IsKey(KEY_INPUT_W))
+            dir += {0, 0, -1};
+        if(Input::IsKey(KEY_INPUT_S))
+            dir += {0, 0, 1};
+        if(Input::IsKey(KEY_INPUT_D))
+            dir += {-1, 0, 0};
+        if(Input::IsKey(KEY_INPUT_A))
+            dir += {1, 0, 0};
+        if(StartDodge(dir))
+            return;
+    }
+
+    // Qキー：必殺技(ゲージが満タンの時)。必殺技の中身はまだ無いので、今は何も起きない(ToDo B2)
+    if(Input::IsKeyDown(KEY_INPUT_Q)) {
+        StartSpecial();
+    }
+
     // 持ち上げモーションが終了したら歩きステートに戻る
     if(FinishGrab()) {
         ReturnToWalk();
@@ -62,6 +85,12 @@ void ComponentPlayerState::Update()
     // 投げモーションが終了したら歩きステートに戻る
     if(auto component_throw = owner->GetComponent<ComponentStateThrow>()) {
         if(component_throw->GetIsFinished())
+            ReturnToWalk();
+    }
+
+    // 回避が終わったら歩きステートに戻る
+    if(auto dodge = owner->GetComponent<ComponentStateDodge>()) {
+        if(dodge->GetIsFinished())
             ReturnToWalk();
     }
 }

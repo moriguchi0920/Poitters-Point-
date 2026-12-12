@@ -7,6 +7,7 @@
 
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Component/ComponentHitPoints.h>
+#include <Game/Component/ComponentMagicPoint.h>
 #include <Game/Component/ComponentPlayerState.h>
 #include <Game/Component/ComponentStateMachine.h>
 #include <Game/Component/ComponentStateGrab.h>
@@ -69,7 +70,9 @@ constexpr float HURRY_BANNER_TIME = 2.5f;     //!< 「あと30秒!」の帯を�
 
 //! 読み込むキーの画像 (data/Game/Image/Key/Key_<名前>.png と Key_<名前>_Down.png)
 //! 新しいキーの画像は tools/KeyImage/make_key_images.ps1 で作れる
-const char* const KEY_NAMES[] = {"E", "W", "A", "S", "D", "Space"};
+const char* const KEY_NAMES[] = {"E", "W", "A", "S", "D", "Space", "Shift", "Q"};
+
+constexpr float ENDURE_SHOW_TIME = 1.2f;    //!< 「こらえた!」(忍者のきあいのハチマキ)を出す時間(秒)
 }    // namespace
 
 //===========================================================================
@@ -235,7 +238,7 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
 
     const float count  = static_cast<float>(characters.size());
     const float gap    = 18.0f;
-    const float height = 92.0f;
+    const float height = 116.0f;    // 下側に体力バーと必殺ゲージ、その右に [Q] を出す場所がある
     // 4人なら 1枠 270。人数が増えたら(デバッグの F7 など)画面に収まるよう細くする
     const float width = std::min(270.0f, (1240.0f - gap * (count - 1.0f)) / count);
     const float total = width * count + gap * (count - 1.0f);
@@ -303,7 +306,7 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
             const float hw = px(66.0f) * size;
             const float hh = px(60.0f) * size;
             const float cx = x + w - px(48.0f);
-            const float cy = y + h * 0.5f - px(4.0f);
+            const float cy = y + px(40.0f);    // 枠の高さが変わっても位置は変えない
             const float hx = cx - hw * 0.5f;
             const float hy = cy - hh * 0.5f;
 
@@ -353,8 +356,8 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
         // 体力バー(枠の下側)。減った分は白く残してから遅れて減らす
         {
             const float bx = x + px(14.0f);
-            const float by = y + h - px(18.0f);
-            const float bw = w - px(28.0f);
+            const float by = y + px(78.0f);
+            const float bw = w - px(76.0f);    // 右端は必殺ゲージの [Q] を出す場所として空けておく
             const float bh = px(8.0f);
             DrawBoxAA(bx, by, bx + bw, by + bh, GetColor(10, 10, 10), TRUE);
             const float trail = std::clamp(state.trail_hp_ / max_hp, 0.0f, 1.0f);
@@ -364,6 +367,11 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
             if(ratio > 0.0f) {
                 DrawBoxAA(bx, by, bx + bw * ratio, by + bh, HpColor(ratio), TRUE);
             }
+        }
+
+        // 必殺ゲージ(体力バーの下)。満タンになると光り、操作しているキャラクターはゲージの右端に [Q] を点滅させる
+        if(!retired) {
+            drawSpecialGauge(character, x + px(14.0f), y + px(94.0f), w - px(76.0f), px(8.0f), frame);
         }
 
         // 決着：勝者の枠は金色に光らせ、それ以外は暗くする
@@ -381,6 +389,58 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
                 SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
             }
         }
+    }
+}
+
+//---------------------------------------------------------------------------
+// 必殺ゲージ(画面下の枠の中)
+//  溜まっている間は水色、満タンになると金色に光る
+//  操作しているキャラクターは、満タンの時にゲージの右端に [Q] を「押す → 戻す」で点滅させる
+//  ※必殺技の中身はまだ無い(ToDo B2)。[Q] を押しても今は何も起きない
+//---------------------------------------------------------------------------
+void HUD::drawSpecialGauge(const PlayerPtr& character, float x, float y, float width, float height, const Frame& frame)
+{
+    auto gauge = character->GetComponent<ComponentMagicPoint>();
+    if(!gauge) {
+        return;
+    }
+    const float ratio = gauge->GetRatio();
+    const bool  full  = gauge->IsFull();
+    const float r     = height * 0.5f;
+
+    // 下地
+    DrawRoundRectAA(x - px(2), y - px(2), x + width + px(2), y + height + px(2), r + px(2), r + px(2), 8, GetColor(0, 0, 0), TRUE);
+    DrawRoundRectAA(x, y, x + width, y + height, r, r, 8, GetColor(45, 45, 60), TRUE);
+
+    // 溜まった分
+    if(ratio > 0.0f) {
+        unsigned color = GetColor(90, 190, 255);
+        if(full) {
+            // 満タン：金色と白の間で明滅させる
+            const float glow = 0.5f + 0.5f * sinf(time_ * 8.0f);
+            color            = GetColor(255, static_cast<int>(190.0f + 65.0f * glow), static_cast<int>(40.0f + 200.0f * glow));
+        }
+        const float fill = std::max(width * ratio, height);    // 少しだけ溜まった時も丸い形が崩れないようにする
+        DrawRoundRectAA(x, y, x + fill, y + height, r, r, 8, color, TRUE);
+    }
+
+    if(!full) {
+        return;
+    }
+
+    // 満タン：ゲージの周りを光らせる
+    {
+        const float glow = 0.5f + 0.5f * sinf(time_ * 8.0f);
+        SetDrawBlendMode(DX_BLENDMODE_ADD, static_cast<int>(60.0f + 100.0f * glow));
+        DrawRoundRectAA(x - px(4), y - px(4), x + width + px(4), y + height + px(4), r + px(4), r + px(4), 8, GetColor(255, 200, 60), FALSE, px(3.0f));
+        SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+    }
+
+    // 操作しているキャラクターには、押すキー [Q] をゲージの右端(体力バーと必殺ゲージの右に空けた場所)に点滅させる(決着後は出さない)
+    if(character->IsHuman() && frame.phase_ == Phase::Playing && character->GetComponent<ComponentPlayerState>()) {
+        const bool pressed = isKeyPressPhase();
+        // 体力バーと必殺ゲージの右に空けた場所の中に収める(枠線に重ならないように)
+        drawKey("Q", x + width + px(26.0f), y + height * 0.5f - px(8.0f), px(pressed ? 36.0f : 40.0f), pressed);
     }
 }
 
@@ -422,6 +482,18 @@ void HUD::drawMarkers(const std::vector<PlayerPtr>& characters)
         const std::string label = character->GetLabel();
         const float       tw    = textWidth(label.c_str(), font_marker_);
         drawText(tip_x - tw * 0.5f, tip_y - ah - px(30), label.c_str(), color, font_marker_);
+
+        // 忍者のきあいのハチマキで耐えた：表示名の上に「こらえた!」を浮かび上がらせる
+        const float endure = character->GetTimeSinceEndure();
+        if(endure < ENDURE_SHOW_TIME) {
+            const float t     = endure / ENDURE_SHOW_TIME;    // 0 → 1
+            const int   alpha = static_cast<int>(255.0f * std::min((1.0f - t) * 3.0f, 1.0f));
+            const char* text  = u8"こらえた!";
+            const float ew    = textWidth(text, font_marker_);
+            SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+            drawText(tip_x - ew * 0.5f, tip_y - ah - px(62.0f) - px(20.0f) * t, text, GetColor(255, 230, 80), font_marker_);
+            SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+        }
     }
 }
 
@@ -507,54 +579,72 @@ void HUD::drawControls()
     }
     const int alpha = static_cast<int>(255.0f * std::min(remain / CONTROLS_FADE_TIME, 1.0f));
 
-    // [W][A][S][D] 移動   [Space] ジャンプ   [E] つかむ・なげる
+    // 1行目: [W][A][S][D] 移動   [Space] ジャンプ   [E] つかむ・なげる
+    // 2行目: [Shift] 回避   [Q] 必殺技
+    // (1行に並べると画面上の残り時間に重なるため、2行に分ける)
     struct Entry
     {
         std::vector<const char*> keys;
         const char*              text;
     };
-    const Entry entries[] = {
-        {{"W", "A", "S", "D"},           u8"移動"},
-        {           {"Space"},       u8"ジャンプ"},
-        {               {"E"}, u8"つかむ・なげる"},
+    const std::vector<std::vector<Entry>> rows = {
+        {
+         {{"W", "A", "S", "D"}, u8"移動"},
+         {{"Space"}, u8"ジャンプ"},
+         {{"E"}, u8"つかむ・なげる"},
+         },
+        {
+         {{"Shift"}, u8"回避"},
+         {{"Q"}, u8"必殺技"},
+         },
     };
 
-    const float key_h = px(34.0f);
-    const float y     = px(40.0f);
-    float       x     = px(24.0f);
+    const float key_h   = px(34.0f);
+    const float row_gap = px(42.0f);
+    const float left    = px(24.0f);
+    const float top     = px(40.0f);
 
-    // 背景
+    // キーの画像の幅(高さ key_h に合わせた時)
+    auto keyWidth = [&](const char* key) {
+        auto it = keys_.find(key);
+        if(it == keys_.end() || it->second.up_ == -1) {
+            return 0.0f;
+        }
+        int w = 0, h = 0;
+        GetGraphSize(it->second.up_, &w, &h);
+        return key_h * static_cast<float>(w) / static_cast<float>(std::max(h, 1));
+    };
+
+    // 背景(一番長い行に合わせる)
     float total = 0.0f;
-    for(auto& entry : entries) {
-        for(const char* key : entry.keys) {
-            auto it = keys_.find(key);
-            if(it != keys_.end() && it->second.up_ != -1) {
-                int w = 0, h = 0;
-                GetGraphSize(it->second.up_, &w, &h);
-                total += key_h * static_cast<float>(w) / static_cast<float>(std::max(h, 1)) + px(2.0f);
+    for(auto& row : rows) {
+        float row_width = 0.0f;
+        for(auto& entry : row) {
+            for(const char* key : entry.keys) {
+                row_width += keyWidth(key) + px(2.0f);
             }
+            row_width += px(6.0f) + textWidth(entry.text, font_small_) + px(22.0f);
         }
-        total += px(6.0f) + textWidth(entry.text, font_small_) + px(22.0f);
+        total = std::max(total, row_width);
     }
+    const float bottom = top + row_gap * static_cast<float>(rows.size() - 1);
     SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha * 140 / 255);
-    DrawRoundRectAA(x - px(10), y - key_h * 0.5f - px(8), x + total, y + key_h * 0.5f + px(8), px(10), px(10), 8, GetColor(0, 0, 0), TRUE);
+    DrawRoundRectAA(left - px(10), top - key_h * 0.5f - px(8), left + total, bottom + key_h * 0.5f + px(8), px(10), px(10), 8, GetColor(0, 0, 0), TRUE);
 
-    for(auto& entry : entries) {
-        for(const char* key : entry.keys) {
-            auto  it    = keys_.find(key);
-            float width = 0.0f;
-            if(it != keys_.end() && it->second.up_ != -1) {
-                int w = 0, h = 0;
-                GetGraphSize(it->second.up_, &w, &h);
-                width = key_h * static_cast<float>(w) / static_cast<float>(std::max(h, 1));
+    for(size_t r = 0; r < rows.size(); r++) {
+        const float y = top + row_gap * static_cast<float>(r);
+        float       x = left;
+        for(auto& entry : rows[r]) {
+            for(const char* key : entry.keys) {
+                const float width = keyWidth(key);
+                drawKey(key, x + width * 0.5f, y, key_h, false, alpha);
+                x += width + px(2.0f);
             }
-            drawKey(key, x + width * 0.5f, y, key_h, false, alpha);
-            x += width + px(2.0f);
+            x += px(6.0f);
+            SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+            drawText(x, y - px(11.0f), entry.text, GetColor(255, 255, 255), font_small_);
+            x += textWidth(entry.text, font_small_) + px(22.0f);
         }
-        x += px(6.0f);
-        SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
-        drawText(x, y - px(11.0f), entry.text, GetColor(255, 255, 255), font_small_);
-        x += textWidth(entry.text, font_small_) + px(22.0f);
     }
     SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }

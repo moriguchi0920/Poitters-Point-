@@ -60,6 +60,28 @@ public:
     //! @brief 持ち上げ時間の倍率を取得する
     float GetLiftTimeRatio() const { return data_.lift_time_ratio_; }
 
+    //! @brief 回避(飛び込み)1回で進む距離を取得する
+    float GetDodgeDistance() const { return data_.dodge_distance_; }
+
+    //------------------------------------------------------------------
+    //! @name 被弾 (投げ物・爆発など、キャラクターへの攻撃はすべてここを通す)
+    //------------------------------------------------------------------
+    //@{
+    //! @brief 攻撃を受ける
+    //! @details キャラクターごとのパッシブをここでまとめて反映する
+    //!          ・受けるダメージの倍率(騎士)   ・吹っ飛ぶ強さの倍率(パワー系)
+    //!          ・倒れるダメージを確率で体力 1 で耐える(忍者)
+    //!          ・必殺ゲージ：当てた人と当てられた人の両方に溜まる
+    //! @param damage   ダメージ(パッシブを反映する前)
+    //! @param knock    吹き飛ばす速度(単位/秒。パッシブを反映する前)
+    //! @param attacker 攻撃した人(投げた人。いなければ nullptr)
+    void TakeHit(float damage, const float3& knock, Object* attacker);
+
+    //! @brief 最後に「きあいのハチマキ」で耐えてからの時間(秒。耐えたことが無ければ大きい値)
+    //! HUD の「こらえた!」の表示に使う
+    float GetTimeSinceEndure() const { return time_since_endure_; }
+    //@}
+
     //! @brief 生存しているか(脱落処理が始まったらfalse)
     //! カメラの生存者判定やステージの勝敗判定で使う
     bool IsAlive() const;
@@ -97,6 +119,9 @@ private:
 
     // 脱落処理を始めたか
     bool is_dead_ = false;
+
+    // 最後に「きあいのハチマキ」で耐えてからの時間(秒)
+    float time_since_endure_ = 999.0f;
 
     // 参加枠(SetEntry で設定する)
     int         slot_     = -1;

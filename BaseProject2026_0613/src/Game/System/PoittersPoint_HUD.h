@@ -2,7 +2,8 @@
 //---------------------------------------------------------------------------
 //! @file   PoittersPoint_HUD.h
 //! @brief  試合中の画面表示(HUD)
-//! @details ・画面下：キャラクターごとの枠(表示名・キャラ名・ハートの体力・体力バー・脱落)
+//! @details ・画面下：キャラクターごとの枠(表示名・キャラ名・ハートの体力・体力バー・必殺ゲージ・脱落)
+//!            必殺ゲージが満タンになると光り、操作しているキャラクターはゲージの上に [Q] を点滅させる
 //!          ・キャラクターの頭上：1P / CPU1 などの表示と下向きの矢印(枠と同じ色)
 //!          ・操作の案内：押すキーの画像だけを出す(文字は出さない)。掴める物に触れている時はその物の上、
 //!            持っている時は頭上に [E] を「押す → 戻す」の動きで点滅させる
@@ -74,6 +75,10 @@ private:
     };
 
     void drawPanels(const std::vector<PlayerPtr>& characters, const Frame& frame);
+
+    //! @brief 必殺ゲージを描く(画面下の枠の中)。満タンなら光らせ、操作しているキャラクターには [Q] を点滅させる
+    //! @param x,y,width,height ゲージの位置と大きさ(ピクセル)
+    void drawSpecialGauge(const PlayerPtr& character, float x, float y, float width, float height, const Frame& frame);
     void drawLiftGauges(const std::vector<PlayerPtr>& characters);
     void drawOffscreenArrows(const std::vector<PlayerPtr>& characters);
     void drawTimer(const Frame& frame);
