@@ -7,7 +7,8 @@
 //!           ・短いクールダウンがある(ComponentStateMachine::DODGE_COOLDOWN)
 //!           ・物を持っている時は回避できない
 //!          流れ: 指定した方向へ前のめりに飛び込み、決まった時間で「1回の回避の距離」を進む
-//!                → 起き上がる → 終了(GetIsFinished)。歩きへ戻すのはステートマシン側
+//!                → 伏せたまま少し動けない → 起き上がる → 終了(GetIsFinished)。歩きへ戻すのはステートマシン側
+//!          移動の代わりに使えないよう、飛び込んだ後の隙(合計 約0.65秒)とクールダウンで「緊急の回避」にしている
 //!          距離はキャラクターごと(CharacterData::dodge_distance_)。
 //!          移動は物理(ComponentCharacterPhysics::Move)に速度を渡して行うので、壁や他のキャラクターで止まる。
 //---------------------------------------------------------------------------
@@ -41,8 +42,11 @@ public:
 
     //! @brief 飛び込みにかかる時間(秒)。距離をこの時間で進む
     static constexpr float DIVE_TIME = 0.32f;
-    //! @brief 起き上がりにかかる時間(秒)
-    static constexpr float RECOVER_TIME = 0.18f;
+    //! @brief 飛び込んだ後、伏せたまま動けない時間(秒)
+    //! 回避は「緊急の回避」なので、移動の代わりに連続で使えないよう隙を作る
+    static constexpr float LIE_TIME = 0.35f;
+    //! @brief 起き上がりにかかる時間(秒。この間も動けない)
+    static constexpr float RECOVER_TIME = 0.3f;
 
 private:
     //! @brief モデルを前に倒す角度(度)を設定する

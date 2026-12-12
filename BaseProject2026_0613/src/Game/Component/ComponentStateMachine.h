@@ -100,8 +100,9 @@ public:
     //! @brief 回避のクールダウンの残り時間(秒)
     float GetDodgeCooldown() const { return dodge_cooldown_; }
 
-    //! @brief 回避が終わってから次に回避できるまでの時間(秒。仕様 Q2 の仮の値。調整は A10)
-    static constexpr float DODGE_COOLDOWN = 1.0f;
+    //! @brief 回避が終わって(起き上がって)から次に回避できるまでの時間(秒。仮の値。調整は A10)
+    //! 移動の代わりに連続で使えないよう、緊急の回避として使う長さにしている
+    static constexpr float DODGE_COOLDOWN = 2.0f;
     //@}
 
     //------------------------------------------------------------------

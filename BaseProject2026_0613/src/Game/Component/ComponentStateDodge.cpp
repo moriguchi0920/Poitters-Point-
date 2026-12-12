@@ -58,7 +58,11 @@ void ComponentStateDodge::Update()
         }
         target_tilt = dive_tilt_;
     }
-    else if(timer_ >= DIVE_TIME + RECOVER_TIME) {
+    else if(timer_ < DIVE_TIME + LIE_TIME) {
+        // 伏せたまま動けない(隙)
+        target_tilt = dive_tilt_;
+    }
+    else if(timer_ >= DIVE_TIME + LIE_TIME + RECOVER_TIME) {
         finished_ = true;
     }
 
