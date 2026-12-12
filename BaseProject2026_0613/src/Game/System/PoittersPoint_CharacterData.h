@@ -46,7 +46,7 @@ enum class SpecialType
 
 //! @brief キャラクター1体分のデータ
 //! @note  「未使用」と書いた項目は、データとして先に用意しているだけで、まだゲームに反映していない。
-//!        反映する作業は ToDo の A8(回避)・A9(性能差とパッシブ)・B(必殺技) で行う。
+//!        必殺技の中身は ToDo の B2 で作る。
 struct CharacterData
 {
     CharacterType type_ = CharacterType::Knight;    //!< 種類
@@ -67,23 +67,23 @@ struct CharacterData
     //! @name 基本性能
     //------------------------------------------------------------------
     //@{
-    float max_hp_          = 100.0f;    //!< 最大体力 (基準 100。キャラごとの差は A9 でつける)
-    float move_speed_      = 0.3f;      //!< 移動速度
+    float max_hp_          = 100.0f;    //!< 最大体力 (基準 100)
+    float move_speed_      = 0.3f;      //!< 移動速度 (1/60秒あたりの移動量)
     float throw_power_     = 1.0f;      //!< 投げた物の速さの倍率
     float lift_time_ratio_ = 1.0f;      //!< 持ち上げにかかる時間の倍率(小さいほど早く持ち上げる)
-    float dodge_distance_  = 0.0f;      //!< 【未使用】回避(スライド)1回で進む距離 (A8)
+    float dodge_distance_  = 30.0f;     //!< 回避(飛び込み)1回で進む距離
     //@}
 
     //------------------------------------------------------------------
     //! @name パッシブ・必殺技 (倍率は 1.0 で補正なし)
     //------------------------------------------------------------------
     //@{
-    float       damage_taken_ratio_ = 1.0f;                 //!< 【未使用】受けるダメージの倍率 (A9 騎士)
-    float       knockback_ratio_    = 1.0f;                 //!< 【未使用】吹っ飛ぶ強さの倍率 (A9 パワー系)
-    float       gauge_gain_ratio_   = 1.0f;                 //!< 【未使用】必殺ゲージが溜まる速さの倍率 (B3 魔法使い)
-    float       tenacity_chance_    = 0.0f;                 //!< 【未使用】死亡を回避する確率 0.0〜1.0 (A9 忍者)
-    PassiveType passive_            = PassiveType::None;    //!< 【未使用】パッシブの種類
-    SpecialType special_            = SpecialType::None;    //!< 【未使用】必殺技の種類 (B2)
+    float       damage_taken_ratio_ = 1.0f;                 //!< 受けるダメージの倍率 (騎士のダメージ軽減)
+    float       knockback_ratio_    = 1.0f;                 //!< 吹っ飛ぶ強さの倍率 (パワー系のあまり吹っ飛ばない)
+    float       gauge_gain_ratio_   = 1.0f;                 //!< 必殺ゲージが溜まる速さの倍率 (魔法使いの溜まるのが早い)
+    float       tenacity_chance_    = 0.0f;                 //!< 倒れるダメージを受けた時に体力 1 で耐える確率 0.0〜1.0 (忍者のきあいのハチマキ)
+    PassiveType passive_            = PassiveType::None;    //!< パッシブの種類(表示用。効果は上の倍率・確率で決まる)
+    SpecialType special_            = SpecialType::None;    //!< 【未使用】必殺技の種類 (B2 で中身を作る)
     //@}
 };
 

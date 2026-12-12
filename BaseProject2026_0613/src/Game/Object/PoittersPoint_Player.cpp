@@ -7,6 +7,7 @@
 #include "Game/Component/ComponentStateMachine.h"
 #include "Game/Component/ComponentGrabbable.h"
 #include "Game/Component/ComponentHitPoints.h"
+#include "Game/Component/ComponentMagicPoint.h"
 #include "Game/Component/ComponentCharacterPhysics.h"
 #include "Game/Component/ComponentStateGrab.h"
 #include "Game/Component/ComponentStateThrow.h"
@@ -74,6 +75,11 @@ bool Player::Init()
     // 体力を管理するコンポーネントを追加
     AddComponent<ComponentHitPoints>()->SetMaxAndCurrentHP(data_.max_hp_);
 
+    // 必殺ゲージ(試合開始時は 0。溜まる速さはキャラクターごと)
+    auto gauge = AddComponent<ComponentMagicPoint>();
+    gauge->SetMaxAndCurrentMP(SpecialGauge::MAX, 0.0f);
+    gauge->SetGainRatio(data_.gauge_gain_ratio_);
+
     // ステートマシン(プレイヤー入力/CPU)は生成側のStageで付与する
     return true;
 }
@@ -81,6 +87,8 @@ bool Player::Init()
 void Player::Update()
 {
     Super::Update();
+
+    time_since_endure_ += GetDeltaTime();
 
     // 脱落後は何もしない(倒れた姿勢は ComponentStateDown / ComponentStateDead が保つ)
     if(is_dead_) {
@@ -173,6 +181,53 @@ void Player::StartDead()
 bool Player::IsAlive() const
 {
     return !is_dead_;
+}
+
+void Player::TakeHit(float damage, const float3& knock, Object* attacker)
+{
+    auto hp = GetComponent<ComponentHitPoints>();
+
+    // 既に倒れている相手には、ダメージもゲージも入らない(吹き飛びだけ)
+    const bool was_standing = hp && !hp->IsDead();
+
+    if(was_standing && damage > 0.0f) {
+        // 騎士：受けるダメージを減らす(データの入力ミスで回復しないよう 0 未満にはしない)
+        float final_damage = damage * std::max(data_.damage_taken_ratio_, 0.0f);
+
+        // 忍者(きあいのハチマキ)：倒れるダメージを、確率で体力 1 で耐える
+        const float current = hp->GetHitPoints();
+        if(current > 1.0f && current - final_damage <= 0.0f && data_.tenacity_chance_ > 0.0f) {
+            const float roll = static_cast<float>(GetRand(9999)) / 10000.0f;    // 0.0〜0.9999
+            if(roll < data_.tenacity_chance_) {
+                final_damage       = current - 1.0f;
+                time_since_endure_ = 0.0f;
+            }
+        }
+
+        hp->TakeDamage(final_damage);
+
+        // 必殺ゲージ：当てられた人と当てた人の両方に溜まる(自分の投げた物・爆発に当たった時は溜めない)
+        if(auto gauge = GetComponent<ComponentMagicPoint>()) {
+            gauge->AddGauge(SpecialGauge::ON_DAMAGED);
+        }
+        if(attacker && attacker != this) {
+            if(auto gauge = attacker->GetComponent<ComponentMagicPoint>()) {
+                gauge->AddGauge(SpecialGauge::ON_HIT);
+            }
+        }
+    }
+
+    // パワー系：吹っ飛ぶ強さを弱める
+    // (データの入力ミスで逆向きに飛ばないよう 0 未満にはしない)
+    const float3 final_knock = knock * std::max(data_.knockback_ratio_, 0.0f);
+
+    if(auto state_machine = GetComponent<ComponentStateMachine>()) {
+        // 持ち物を落としてダウン
+        state_machine->KnockDown(final_knock);
+    }
+    else if(auto mover = GetComponent<ComponentCharacterPhysics>()) {
+        mover->Launch(final_knock);
+    }
 }
 
 void Player::OnEyeSight()

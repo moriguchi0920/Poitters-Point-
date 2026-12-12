@@ -7,6 +7,7 @@
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentDropShadow.h>
+#include <Game/System/PoittersPoint_Hit.h>
 #include <System/Component/ComponentAttachModel.h>    // 掴み中の追従（手の位置）取得用
 #include <System/Component/ComponentHitInfo.h>
 #include <System/Physics/RigidBody.h>
@@ -195,8 +196,6 @@ void ComponentGrabbable::HitTarget(Object* target)
     if((float)length(last_velocity_) < move_speed_threshold_)
         return;
 
-    hp->TakeDamage(damage_);
-
     // 吹き飛ぶ方向：投げ物の進行方向と、当たった位置関係(投げ物→相手)の中間
     float3 travel = HorizontalDir(last_velocity_, {0.0f, 0.0f, 1.0f});
     float3 away   = HorizontalDir(target->GetTranslate() - GetOwner()->GetTranslate(), travel);
@@ -204,13 +203,8 @@ void ComponentGrabbable::HitTarget(Object* target)
 
     float3 knock = dir * knockback_power_ + float3(0.0f, knockback_up_, 0.0f);
 
-    if(auto state_machine = target->GetComponent<ComponentStateMachine>()) {
-        // キャラクター：持ち物を落としてダウン
-        state_machine->KnockDown(knock);
-    }
-    else if(auto mover = target->GetComponent<ComponentCharacterPhysics>()) {
-        mover->Launch(knock);
-    }
+    // ダメージと吹き飛び(キャラクターならパッシブ・必殺ゲージも)は共通の処理に任せる
+    PoittersPoint::ApplyHit(*target, damage_, knock, thrower_.lock().get());
 }
 
 bool ComponentGrabbable::IsAlreadyHit(const Object* target) const

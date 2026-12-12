@@ -12,6 +12,7 @@
 USING_PTR(ComponentStateMachine);
 
 class ComponentStateThrow;
+class ComponentStateDodge;
 
 class ComponentStateMachine : public Component
 {
@@ -80,8 +81,40 @@ public:
     //! @brief 投げられる状態か(手に持ち終わっている)
     bool CanThrow() const { return can_throw_ && IsHolding(); }
 
-    //! @brief モーション中(持ち上げ/投げ/ジャンプ/ダウン)か、何かを持っている
+    //! @brief モーション中(持ち上げ/投げ/ジャンプ/回避/ダウン)か、何かを持っている
     bool IsBusy() const;
+    //@}
+
+    //------------------------------------------------------------------
+    //! @name 回避(飛び込み)
+    //------------------------------------------------------------------
+    //@{
+    //! @brief 今回避できるか(物を持っていない・地上・モーション中でない・クールダウンが終わっている)
+    bool CanStartDodge() const;
+
+    //! @brief 回避を始める
+    //! @param direction 進む方向(長さ 0 なら今向いている方向)
+    //! @return 回避ステート(回避できない時は nullptr)
+    ComponentStateDodge* StartDodge(const float3& direction);
+
+    //! @brief 回避のクールダウンの残り時間(秒)
+    float GetDodgeCooldown() const { return dodge_cooldown_; }
+
+    //! @brief 回避が終わって(起き上がって)から次に回避できるまでの時間(秒。仮の値。調整は A10)
+    //! 移動の代わりに連続で使えないよう、緊急の回避として使う長さにしている
+    static constexpr float DODGE_COOLDOWN = 2.0f;
+    //@}
+
+    //------------------------------------------------------------------
+    //! @name 必殺技 (ゲージは ComponentMagicPoint)
+    //------------------------------------------------------------------
+    //@{
+    //! @brief 必殺ゲージが満タンか
+    bool IsSpecialReady() const;
+
+    //! @brief 必殺技を発動する
+    //! @return 発動したか。**必殺技の中身はまだ無いため、今は常に false(ゲージも減らない)**。中身は ToDo の B2 で作る
+    bool StartSpecial();
     //@}
 
     //------------------------------------------------------------------
@@ -114,9 +147,10 @@ protected:
     //! @brief 物を持つ手のボーン名(キャラクターのモデルごとに違う)
     std::string_view GetHandBoneName() const;
 
-    ObjectWeakPtr grab_candidate_;         //!< 視線内の掴み候補
-    ObjectWeakPtr grabbing_object_ptr_;    //!< 持ち上げ中/持っている物
-    bool          can_throw_ = false;      //!< 手に持ち終わって投げられる
+    ObjectWeakPtr grab_candidate_;               //!< 視線内の掴み候補
+    ObjectWeakPtr grabbing_object_ptr_;          //!< 持ち上げ中/持っている物
+    bool          can_throw_      = false;       //!< 手に持ち終わって投げられる
+    float         dodge_cooldown_ = 0.0f;        //!< 回避のクールダウンの残り時間(回避が終わってから減る)
 
 private:
     //--------------------------------------------------------------------

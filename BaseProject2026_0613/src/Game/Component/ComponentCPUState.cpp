@@ -4,6 +4,7 @@
 #include <Game/Component/ComponentStateGrab.h>
 #include <Game/Component/ComponentStateThrow.h>
 #include <Game/Component/ComponentStatePlayerJump.h>
+#include <Game/Component/ComponentStateDodge.h>
 #include <Game/Component/ComponentGrabbable.h>
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentPlayerState.h>
@@ -136,6 +137,15 @@ void ComponentCPUState::Update()
         {
             // ジャンプステートは着地後に自分で消えるため、消えたら考え直す
             if(!owner->GetComponent<ComponentStatePlayerJump>()) {
+                StartThink(RandomRange(0.1f, 0.3f));
+            }
+            break;
+        }
+    case CPU_ACTION::ACTION_DODGE:
+        {
+            // 起き上がり終わったら(または被弾などで回避が終わったら)素早く考え直す
+            auto dodge = owner->GetComponent<ComponentStateDodge>();
+            if(!dodge || dodge->GetIsFinished()) {
                 StartThink(RandomRange(0.1f, 0.3f));
             }
             break;
@@ -448,6 +458,14 @@ void ComponentCPUState::StartAvoidAttacker(ObjectPtr attacker)
     if(arena_radius_ < sqrtf(dest.x * dest.x + dest.z * dest.z)) {
         dir = -side * 0.8f + away * 0.6f;
         dir = dir * (1.0f / sqrtf(dir.x * dir.x + dir.z * dir.z));
+    }
+
+    // 確率で、歩いて逃げる代わりに同じ方向へ飛び込んで避ける(物を持っている時・クールダウン中は飛び込めない)
+    if(RandomRange(0.0f, 1.0f) < dodge_chance_ && StartDodge(dir)) {
+        avoid_cooldown_ = avoid_cooldown_time_;
+        cur_action_     = CPU_ACTION::ACTION_DODGE;
+        action_timer_   = 0.0f;
+        return;
     }
 
     // 指定した方向に指定した距離だけ歩く
@@ -799,7 +817,7 @@ void ComponentCPUState::GUI()
                 GetOwner()->RemoveComponent(shared_from_this());
             //-------------------------------------------------------
 
-            static const char* ACTION_NAMES[] = {"Think", "Grab", "Avoid", "Attack", "EvasionJump", "Wander"};
+            static const char* ACTION_NAMES[] = {"Think", "Grab", "Avoid", "Attack", "EvasionJump", "Wander", "Dodge"};
             ImGui::Text(u8"性格: %s", Param().name);
             ImGui::Text(u8"行動: %s (%.1f秒)", ACTION_NAMES[static_cast<int>(cur_action_)], action_timer_);
             ImGui::Text(u8"持っている: %s", IsHolding() ? "Yes" : "No");

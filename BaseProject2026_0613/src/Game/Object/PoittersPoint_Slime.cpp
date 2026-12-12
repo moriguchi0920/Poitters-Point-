@@ -8,6 +8,7 @@
 #include "Game/Component/ComponentHitPoints.h"
 #include "Game/Component/ComponentStateMachine.h"
 #include "Game/Component/ComponentCharacterPhysics.h"
+#include "Game/System/PoittersPoint_Hit.h"
 #include "Game/System/PoittersPoint_PhysicsHelper.h"
 
 #include <System/Scene.h>
@@ -89,6 +90,11 @@ void Slime::Explode()
 {
     const float3 my_pos = GetTranslate();
 
+    // 投げた人(当てた人の必殺ゲージを溜める)
+    ObjectPtr thrower;
+    if(auto grabbable = GetComponent<ComponentGrabbable>())
+        thrower = grabbable->GetThrower();
+
     for(auto& obj : Scene::Object::GetArray<Object>()) {
         if(!obj || obj.get() == this)
             continue;
@@ -102,18 +108,14 @@ void Slime::Explode()
         if(distance > explosion_radius_)
             continue;
 
-        hp->TakeDamage(explosion_damage_);
-
         // 爆心から外向き + 上向きに吹き飛ばす(近いほど強い)
         float3 dir      = {vec.x, 0.0f, vec.z};
         dir             = (float)length(dir) > 0.0001f ? normalize(dir) : float3(0.0f, 0.0f, 1.0f);
         float  strength = explosion_power_ * (1.0f - 0.5f * distance / std::max(explosion_radius_, 0.001f));
         float3 knock    = dir * strength + float3(0.0f, strength * 0.6f, 0.0f);
 
-        if(auto state_machine = obj->GetComponent<ComponentStateMachine>())
-            state_machine->KnockDown(knock);
-        else if(auto mover = obj->GetComponent<ComponentCharacterPhysics>())
-            mover->Launch(knock);
+        // ダメージと吹き飛び(キャラクターならパッシブ・必殺ゲージも)は共通の処理に任せる
+        ApplyHit(*obj, explosion_damage_, knock, thrower.get());
     }
 
     // 爆発エフェクトの生成

@@ -47,6 +47,8 @@ private:
         ACTION_EVASION_JUMP,
         // やることが無い時に場所を変える動き
         ACTION_WANDER,
+        // ものを持っている相手から、横へ飛び込んで避ける動き(回避)
+        ACTION_DODGE,
         ACTION_NUM
     };
 
@@ -169,6 +171,10 @@ private:
     const float arena_radius_        = 95.0f;     //!< うろうろ・避ける時にこの半径の外へ出ないようにする(ステージ半径は約120)
     const float grab_search_range_   = 150.0f;    //!< この距離以内の物を拾いに行く
     const float aim_angle_           = 25.0f;     //!< 投げる前に相手の方向をどれだけ正確に向くか(度)
+
+    // 回避(飛び込み)のパラメータ
+    // 狙われて避ける時、この確率で歩いて逃げる代わりに横へ飛び込む(飛び込めない時は歩いて逃げる)
+    const float dodge_chance_ = 0.6f;
 
     // 回避ジャンプのパラメータ
     const float evasion_jump_threat_distance_ = 10.0f;    // この距離以内に攻撃者がいると脅威とみなす

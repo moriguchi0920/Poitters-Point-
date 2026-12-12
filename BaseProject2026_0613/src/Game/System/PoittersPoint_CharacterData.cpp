@@ -35,8 +35,13 @@ CharacterData MakePlaceholderData(CharacterType type, const char* name)
 }
 
 //! @brief 全キャラクターのデータ表を作る
-//! @details 性能はまだ全員同じ値(今までの値)にしている。仕様どおりの差をつけるのは ToDo の A9。
-//!          仕様(チームで決めた方針)はキャラクターごとのコメントを参照
+//! @details 仕様(チームで決めた方針)はキャラクターごとのコメントを参照。
+//!          数値は仮の値。調整は ToDo の A10 で行う(試合中に GUI の各キャラクターの欄でも確認できる)
+//!
+//!          基準(騎士以外の比較用)
+//!           ・移動速度   普通 0.30 / やや遅い 0.27 / 遅い 0.24 / 早い 0.36
+//!           ・持ち上げ   普通 1.0倍 / 遅い 1.4倍 / 早い 0.6倍 (時間の倍率なので小さいほど早い)
+//!           ・回避の距離 普通 30 / 長い 40 / 短い 22 (歩き1秒で約18進む)
 std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable()
 {
     std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> table;
@@ -47,10 +52,15 @@ std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable
     //        パッシブ 必殺ゲージが溜まるのが早い / 必殺技 前方に広めの竜巻
     //------------------------------------------------------------------
     {
-        auto& data    = table[static_cast<size_t>(CharacterType::Wizard)];
-        data          = MakePlaceholderData(CharacterType::Wizard, u8"魔法使い");
-        data.passive_ = PassiveType::FastGauge;
-        data.special_ = SpecialType::Tornado;
+        auto& data             = table[static_cast<size_t>(CharacterType::Wizard)];
+        data                   = MakePlaceholderData(CharacterType::Wizard, u8"魔法使い");
+        data.max_hp_           = 85.0f;
+        data.move_speed_       = 0.30f;
+        data.lift_time_ratio_  = 1.4f;
+        data.dodge_distance_   = 40.0f;
+        data.gauge_gain_ratio_ = 1.5f;    // 必殺ゲージが 1.5倍の速さで溜まる
+        data.passive_          = PassiveType::FastGauge;
+        data.special_          = SpecialType::Tornado;
     }
 
     //------------------------------------------------------------------
@@ -59,10 +69,15 @@ std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable
     //        パッシブ あまり吹っ飛ばない / 必殺技 一定時間、周りの移動速度が下がる
     //------------------------------------------------------------------
     {
-        auto& data    = table[static_cast<size_t>(CharacterType::Power)];
-        data          = MakePlaceholderData(CharacterType::Power, u8"パワー");
-        data.passive_ = PassiveType::HeavyBody;
-        data.special_ = SpecialType::SlowField;
+        auto& data            = table[static_cast<size_t>(CharacterType::Power)];
+        data                  = MakePlaceholderData(CharacterType::Power, u8"パワー");
+        data.max_hp_          = 120.0f;
+        data.move_speed_      = 0.24f;
+        data.lift_time_ratio_ = 0.6f;
+        data.dodge_distance_  = 22.0f;
+        data.knockback_ratio_ = 0.6f;    // 吹っ飛ぶ強さが 6割
+        data.passive_         = PassiveType::HeavyBody;
+        data.special_         = SpecialType::SlowField;
     }
 
     //------------------------------------------------------------------
@@ -71,10 +86,15 @@ std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable
     //        パッシブ ダメージ軽減 / 必殺技 周囲に円形の斬撃
     //------------------------------------------------------------------
     {
-        auto& data    = table[static_cast<size_t>(CharacterType::Knight)];
-        data          = MakePlaceholderData(CharacterType::Knight, u8"騎士");
-        data.passive_ = PassiveType::DamageCut;
-        data.special_ = SpecialType::CircleSlash;
+        auto& data               = table[static_cast<size_t>(CharacterType::Knight)];
+        data                     = MakePlaceholderData(CharacterType::Knight, u8"騎士");
+        data.max_hp_             = 100.0f;
+        data.move_speed_         = 0.27f;
+        data.lift_time_ratio_    = 1.0f;
+        data.dodge_distance_     = 30.0f;
+        data.damage_taken_ratio_ = 0.8f;    // 受けるダメージが 8割
+        data.passive_            = PassiveType::DamageCut;
+        data.special_            = SpecialType::CircleSlash;
     }
 
     //------------------------------------------------------------------
@@ -83,10 +103,15 @@ std::array<CharacterData, static_cast<size_t>(CharacterType::Count)> CreateTable
     //        パッシブ 一定確率で死亡回避(きあいのハチマキ) / 必殺技 範囲毒ダメージ(エリア)
     //------------------------------------------------------------------
     {
-        auto& data    = table[static_cast<size_t>(CharacterType::Ninja)];
-        data          = MakePlaceholderData(CharacterType::Ninja, u8"忍者");
-        data.passive_ = PassiveType::Tenacity;
-        data.special_ = SpecialType::PoisonArea;
+        auto& data            = table[static_cast<size_t>(CharacterType::Ninja)];
+        data                  = MakePlaceholderData(CharacterType::Ninja, u8"忍者");
+        data.max_hp_          = 75.0f;
+        data.move_speed_      = 0.36f;
+        data.lift_time_ratio_ = 1.0f;
+        data.dodge_distance_  = 40.0f;
+        data.tenacity_chance_ = 0.3f;    // 倒れるダメージを 30% の確率で体力 1 で耐える
+        data.passive_         = PassiveType::Tenacity;
+        data.special_         = SpecialType::PoisonArea;
     }
 
     return table;

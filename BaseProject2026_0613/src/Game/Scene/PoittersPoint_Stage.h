@@ -120,6 +120,9 @@ private:
     //! @details ステートマシンとステートを止める。カウントダウン中にステートが追加されることもあるため毎フレーム呼ぶ
     static void setCharactersLocked(bool locked);
 
+    //! @brief まだ戦えるキャラクターの必殺ゲージを、時間の分だけ溜める(試合中だけ呼ぶ)
+    static void addSpecialGaugeOverTime(float delta_time);
+
     //! 前のフレームでまだ戦えたキャラクター
     //! 最後の数人が同じフレームに倒れた時(爆発など)、この全員を同列1位にするために覚えておく
     std::vector<ObjectWeakPtr> last_standing_;

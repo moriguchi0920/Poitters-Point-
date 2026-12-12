@@ -61,12 +61,14 @@ function New-Key([string]$label, [string]$file, [int]$width, [bool]$pressed, [fl
 }
 
 # 作るキー(1文字のキー)
-foreach ($k in 'E', 'W', 'A', 'S', 'D') {
+foreach ($k in 'E', 'W', 'A', 'S', 'D', 'Q') {
     New-Key $k "Key_$k.png" 112 $false 58
     New-Key $k "Key_${k}_Down.png" 112 $true 58
 }
 # 横長のキー
 New-Key 'Space' 'Key_Space.png' 232 $false 40
 New-Key 'Space' 'Key_Space_Down.png' 232 $true 40
+New-Key 'Shift' 'Key_Shift.png' 200 $false 40
+New-Key 'Shift' 'Key_Shift_Down.png' 200 $true 40
 
 Get-ChildItem $OutDir | Select-Object Name, Length

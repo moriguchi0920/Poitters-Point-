@@ -28,6 +28,7 @@
 #include <Game/Component/ComponentStateMachine.h>
 #include <Game/Component/ComponentGrabbable.h>
 #include <Game/Component/ComponentHitPoints.h>
+#include <Game/Component/ComponentMagicPoint.h>
 #include <Game/Component/ComponentItemSpawner.h>
 
 #include <algorithm>
@@ -143,9 +144,11 @@ bool PoittersPoint_Stage::Init()
     //}
 
     // CPUキャラクター(操作プレイヤーと合わせて4人対戦)
-    createCPU({40.0f, 8.0f, -30.0f});
-    createCPU({-45.0f, 8.0f, 25.0f});
-    createCPU({10.0f, 8.0f, 55.0f});
+    // 4キャラクターの性能の違いが分かるよう、CPU は操作プレイヤー(騎士)以外の3種類にする
+    // @todo キャラクターセレクト(ToDo A6)ができたら、操作プレイヤーの選んだキャラクター以外から決める
+    createCPU({40.0f, 8.0f, -30.0f}, CharacterType::Wizard);
+    createCPU({-45.0f, 8.0f, 25.0f}, CharacterType::Power);
+    createCPU({10.0f, 8.0f, 55.0f}, CharacterType::Ninja);
 
     //for(int i = 0; i < 5; i++) {
     //    Scene::Object::Create<Bullet>();
@@ -225,6 +228,8 @@ void PoittersPoint_Stage::Update()
         // 残り時間を減らし、勝敗を判定する
         play_time_ += GetDeltaTime();
         timer_.Update();
+        // 必殺ゲージは試合中だけ、時間とともに溜まる(当てた時・当てられた時の分は Player::TakeHit)
+        addSpecialGaugeOverTime(GetDeltaTime());
         updateJudge();
         break;
 
@@ -479,6 +484,16 @@ void PoittersPoint_Stage::LateDraw()
     frame.result_      = &last_result_;
     frame.result_time_ = result_timer_;
     hud_.Draw(frame);
+}
+
+//! @brief まだ戦えるキャラクターの必殺ゲージを、時間の分だけ溜める
+void PoittersPoint_Stage::addSpecialGaugeOverTime(float delta_time)
+{
+    for(auto& character : getStandingCharacters()) {
+        if(auto gauge = character->GetComponent<ComponentMagicPoint>()) {
+            gauge->AddGauge(SpecialGauge::PER_SECOND * delta_time);
+        }
+    }
 }
 
 //! @brief キャラクターを動けなくする / 動けるようにする

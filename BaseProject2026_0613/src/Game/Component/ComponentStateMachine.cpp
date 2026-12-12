@@ -8,8 +8,11 @@
 #include <Game/Component/ComponentStateThrow.h>
 #include <Game/Component/ComponentStatePlayerJump.h>
 #include <Game/Component/ComponentStateDown.h>
+#include <Game/Component/ComponentStateDodge.h>
+#include <Game/Component/ComponentStateWalkBase.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Component/ComponentHitPoints.h>
+#include <Game/Component/ComponentMagicPoint.h>
 #include <Game/Object/PoittersPoint_Player.h>
 
 void ComponentStateMachine::Init()
@@ -39,6 +42,10 @@ void ComponentStateMachine::Update()
         if(down->GetIsFinished())
             OnRecover();
     }
+
+    // 回避のクールダウン(回避している間は減らさない = 回避が終わってから数える)
+    if(dodge_cooldown_ > 0.0f && !GetOwner()->GetComponent<ComponentStateDodge>())
+        dodge_cooldown_ = std::max(dodge_cooldown_ - GetDeltaTime(), 0.0f);
 }
 
 void ComponentStateMachine::GUI()
@@ -175,7 +182,82 @@ bool ComponentStateMachine::IsBusy() const
 
     auto owner = GetOwner();
     return owner->GetComponent<ComponentStateGrab>() || owner->GetComponent<ComponentStateThrow>() || owner->GetComponent<ComponentStatePlayerJump>() ||
-           owner->GetComponent<ComponentStateDown>();
+           owner->GetComponent<ComponentStateDodge>() || owner->GetComponent<ComponentStateDown>();
+}
+
+//============================================================================
+// 回避(飛び込み)
+//============================================================================
+bool ComponentStateMachine::CanStartDodge() const
+{
+    // 物を持っている時(持ち上げ中を含む)・モーション中は回避できない(仕様 Q2)
+    if(IsBusy() || IsEliminated())
+        return false;
+    if(dodge_cooldown_ > 0.0f)
+        return false;
+
+    // 地上にいる時だけ
+    if(auto mover = GetOwner()->GetComponent<ComponentCharacterPhysics>()) {
+        if(!mover->IsGrounded())
+            return false;
+    }
+    return true;
+}
+
+ComponentStateDodge* ComponentStateMachine::StartDodge(const float3& direction)
+{
+    if(!CanStartDodge())
+        return nullptr;
+
+    auto owner = GetOwner();
+
+    // 歩きステートの「モデルの前方の回転」を引き継ぐ(向きの計算を歩きと合わせる)
+    float front_rot = 0.0f;
+    if(auto walk = owner->GetComponent<ComponentStateWalkBase>())
+        front_rot = walk->GetFrontRotate();
+
+    // 方向の指定が無ければ、今向いている方向へ飛び込む
+    float3 dir = {direction.x, 0.0f, direction.z};
+    if((float)length(dir) < 0.0001f) {
+        dir = {0.0f, 0.0f, -1.0f};
+        if(auto model = owner->GetComponent<ComponentModel>()) {
+            float3 front = -model->GetWorldVectorAxisZ();
+            front.y      = 0.0f;
+            if((float)length(front) > 0.0001f)
+                dir = normalize(front);
+        }
+    }
+
+    float distance = 30.0f;
+    if(auto character = dynamic_cast<const PoittersPoint::Player*>(owner))
+        distance = character->GetDodgeDistance();
+
+    grab_candidate_.reset();
+    dodge_cooldown_ = DODGE_COOLDOWN;
+
+    auto dodge = ChangeState<ComponentStateDodge>();
+    dodge->Setup(dir, distance, front_rot);
+    return dodge;
+}
+
+//============================================================================
+// 必殺技
+//============================================================================
+bool ComponentStateMachine::IsSpecialReady() const
+{
+    auto gauge = GetOwner()->GetComponent<ComponentMagicPoint>();
+    return gauge && gauge->IsFull() && !IsEliminated();
+}
+
+bool ComponentStateMachine::StartSpecial()
+{
+    if(!IsSpecialReady() || IsDown())
+        return false;
+
+    // @todo 必殺技の中身(ToDo B2)。キャラクターの種類(CharacterData::special_)ごとに技を出し、
+    //       発動したらゲージを 0 に戻す: GetOwner()->GetComponent<ComponentMagicPoint>()->UseMP(SpecialGauge::MAX);
+    //       今は中身が無いので発動せず、ゲージも減らさない
+    return false;
 }
 
 void ComponentStateMachine::DropHolding()

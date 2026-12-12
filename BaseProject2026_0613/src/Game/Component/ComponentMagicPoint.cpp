@@ -1,18 +1,42 @@
 ﻿#include <Game/Component/ComponentMagicPoint.h>
 
+#include <algorithm>
+
 void ComponentMagicPoint::Init()
 {
     __super::Init();
 
     // AddComponent直後にSetMaxAndCurrentMPなどで値が設定されている場合は、その値を優先する
+    // (必殺ゲージは試合開始時 0 から溜める)
     if(!is_mp_set_) {
-        magic_points_ = max_magic_points_;
+        magic_points_ = 0.0f;
     }
 }
 
-float ComponentMagicPoint::GetMagicPoints()
+float ComponentMagicPoint::GetMagicPoints() const
 {
     return magic_points_;
+}
+
+float ComponentMagicPoint::GetRatio() const
+{
+    if(max_magic_points_ <= 0.0f) {
+        return 0.0f;
+    }
+    return std::clamp(magic_points_ / max_magic_points_, 0.0f, 1.0f);
+}
+
+bool ComponentMagicPoint::IsFull() const
+{
+    return max_magic_points_ > 0.0f && magic_points_ >= max_magic_points_;
+}
+
+void ComponentMagicPoint::AddGauge(float amount)
+{
+    if(amount <= 0.0f) {
+        return;
+    }
+    magic_points_ = std::min(magic_points_ + amount * gain_ratio_, max_magic_points_);
 }
 
 void ComponentMagicPoint::UseMP(float cost)
@@ -83,8 +107,12 @@ void ComponentMagicPoint::GUI()
             //-------------------------------------------------------
 
             // 基本情報(最後の引数で一回ドラッグした時の変化量を調節可能)
-            ImGui::DragFloat(u8"最大MP", &max_magic_points_, 0.1f);
-            ImGui::DragFloat(u8"現在のMP", &magic_points_, 0.1f);
+            ImGui::DragFloat(u8"最大量", &max_magic_points_, 1.0f, 1.0f, 1000.0f);
+            ImGui::DragFloat(u8"現在の量", &magic_points_, 1.0f, 0.0f, max_magic_points_);
+            ImGui::DragFloat(u8"溜まる速さの倍率", &gain_ratio_, 0.05f, 0.0f, 5.0f);
+            if(ImGui::Button(u8"満タンにする")) {
+                magic_points_ = max_magic_points_;
+            }
 
             ImGui::TreePop();
         }
