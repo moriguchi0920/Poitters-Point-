@@ -3,6 +3,7 @@
 //! @brief	システムメイン
 //---------------------------------------------------------------------------
 #include <System/Debug/DebugCamera.h>
+#include <System/Graphics/ConstantBuffer.h>
 #include <System/Physics/PhysicsEngine.h>
 
 //----------------------------------------------------------------
@@ -53,6 +54,17 @@ LightManager light_manager_;
 std::shared_ptr<Texture> texture_hdr_;    //!< HDRバッファ
 
 std::shared_ptr<ShaderPs> shader_ps_tonemapping_;    // ピクセルシェーダー
+
+//! トーンマッピングの定数バッファ (ps_tonemapping.fx と同じ並びにすること)
+struct TonemappingParameter
+{
+    f32 scale_;         //!< 色に掛ける倍率 (暗くする時に使う)
+    f32 gamma_;         //!< 色の累乗 (明るくする時に使う。小さいほど明るい)
+    f32 padding_[2];    //!< 16バイト境界に合わせる
+};
+
+std::shared_ptr<ConstantBuffer> cb_tonemapping_;              //!< トーンマッピングの定数バッファ
+f32                             screen_brightness_ = 0.5f;    //!< 画面の明るさ (0.0f:暗い 0.5f:標準 1.0f:明るい)
 
 }    // namespace
 
@@ -339,6 +351,9 @@ void SystemInit()
 
     // シェーダー読込
     shader_ps_tonemapping_ = std::make_shared<ShaderPs>("data/Shader/ps_tonemapping");
+
+    // 定数バッファを作成
+    cb_tonemapping_ = createConstantBuffer(sizeof(TonemappingParameter));
 }
 
 //---------------------------------------------------------------------------------
@@ -534,8 +549,22 @@ void SystemDraw()
     // 元の描画先に戻す
     SetRenderTarget(GetBackBuffer(), GetDepthStencil());
 
+    // 画面の明るさ
+    {
+        auto* p = cb_tonemapping_->beginUpdate<TonemappingParameter>();
+
+        // 標準より暗い : 全体の色を下げる(一番暗くしても画面が見えるように 0.3 倍まで)
+        p->scale_ = (screen_brightness_ < 0.5f) ? std::lerp(0.3f, 1.0f, screen_brightness_ * 2.0f) : 1.0f;
+        // 標準より明るい : 白飛びしないように、暗い所ほど大きく持ち上げる
+        p->gamma_ = (screen_brightness_ > 0.5f) ? std::lerp(1.0f, 0.5f, screen_brightness_ * 2.0f - 1.0f) : 1.0f;
+
+        cb_tonemapping_->endUpdate();
+    }
+
     // トーンマッピング適用
+    SetShaderConstantBuffer(*cb_tonemapping_, DX_SHADERTYPE_PIXEL, 4);    // b4
     CopyToRenderTarget(GetBackBuffer(), texture_hdr_.get(), *shader_ps_tonemapping_);
+    SetShaderConstantBuffer(-1, DX_SHADERTYPE_PIXEL, 4);    // 元に戻す
 
     // FPSの表示
     if(show_fps) {
@@ -554,6 +583,9 @@ void SystemExit()
 
     // HDRバッファの解放
     texture_hdr_.reset();
+
+    // トーンマッピングの定数バッファを解放
+    cb_tonemapping_.reset();
 
     //----------------------------------------------------------
     // 物理シミュレーションを解放
@@ -616,4 +648,12 @@ bool IsShowGrid()
 Texture* GetHdrBuffer()
 {
     return texture_hdr_.get();
+}
+
+//---------------------------------------------------------------------------
+//! 画面の明るさを設定
+//---------------------------------------------------------------------------
+void SetScreenBrightness(f32 brightness)
+{
+    screen_brightness_ = std::clamp(brightness, 0.0f, 1.0f);
 }

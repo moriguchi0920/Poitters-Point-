@@ -4,6 +4,14 @@
 //----------------------------------------------------------------------------
 #include "dxlib_ps.h"
 
+// DxLibでは定数バッファはb4以降が自由に利用できる
+cbuffer TonemappingParameter : register(b4)
+{
+	float	scale_;		//!< 色に掛ける倍率 (暗くする時に使う)
+	float	gamma_;		//!< 色の累乗 (明るくする時に使う。小さいほど明るい)
+	float2	padding_;
+};
+
 float3 ACESFilm(float3 x)
 {
 	float a = 2.51f;
@@ -29,6 +37,9 @@ PS_OUTPUT main(PS_INPUT input)
 
 	// sRGBへ変換
 //	color.rgb = pow(color.rgb, 1.0 / 2.2);
+
+	// 画面の明るさ (標準の時は元の色のまま)
+	color.rgb = pow(max(color.rgb, 0.0), gamma_) * scale_;
 
 	output.color0_ = color;
 

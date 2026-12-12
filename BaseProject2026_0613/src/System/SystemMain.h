@@ -81,4 +81,9 @@ bool IsShowGrid();
 //! RenderTarget HDRバッファを取得
 Texture* GetHdrBuffer();
 
+//! @brief 画面の明るさを設定
+//! @param  [in]    brightness  明るさ (0.0f:暗い 0.5f:標準 1.0f:明るい)
+//! @note   シーンの描画結果全体に効きます(ImGuiには効きません)
+void SetScreenBrightness(f32 brightness);
+
 //@}

@@ -1,8 +1,11 @@
-﻿//---------------------------------------------------------------------------
+﻿#pragma once
+//---------------------------------------------------------------------------
 //! @file   PoittersPoint.h
 //! @brief  PoittersPointのタイトルのヘッダファイル
 //---------------------------------------------------------------------------
 #include <System/Scene.h>
+#include "Game/System/PoittersPoint_Option.h"
+#include "Game/System/PoittersPoint_TitleLogo.h"
 
 namespace PoittersPoint {
 //-----------------------------------------------------------------------
@@ -33,16 +36,35 @@ public:
 
     void LateDraw() override;
 
+    //! @brief 終了(画像・フォントなどを解放する)
+    void Exit() override;
+
     void GUI() override;
 
 private:
-    int title_x_    = 100;
-    int title_y_    = 170;
-    int title_size_ = 170;
+    //! @brief キーボードで選んでいる物
+    enum class Select
+    {
+        Start,     //!< スタート
+        Option,    //!< 右上のオプションボタン
+    };
+    Select select_ = Select::Start;
 
-    int button_x_    = 500;
-    int button_y_    = 560;
-    int button_size_ = 50;
+    OptionMenu option_menu_;         //!< オプションの画面
+    int        font_option_ = -1;    //!< オプションボタンの文字
+
+    TitleLogo logo_;    //!< 動くロゴ
+
+    void drawStartGuide();
+
+    float time_ = 0.0f;    //!< タイトルが始まってからの時間(秒)
+
+    int image_back_       = -1;    //!< 背景
+    int image_space_      = -1;    //!< スペースキー
+    int image_space_down_ = -1;    //!< スペースキー(押した形)
+    int font_start_       = -1;    //!< 「でスタート！」
+    int se_cursor_        = -1;    //!< ボタンを選ぶ音
+    int se_decide_        = -1;    //!< オプションを開く音
 };
 
 }    // namespace PoittersPoint

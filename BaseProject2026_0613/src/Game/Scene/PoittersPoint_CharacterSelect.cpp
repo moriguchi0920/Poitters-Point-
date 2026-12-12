@@ -177,8 +177,10 @@ void PoittersPoint_CharacterSelect::LateDraw()
 
     // 2. 「決定」の文字描画
     unsigned int text_color = GetColor(255, 255, 255);
+    SetFontSize(26);    // 前のシーンの文字の大きさを引き継がないように、ここで決める
     DrawStringF(btn_x + 75.0f, btn_y + 20.0f, "決 定", text_color);
 
+    SetFontSize(32);
     DrawStringF(50 + 50.0f, 20 + 20.0f, "左右キーで選択、スペースキーで決定", GetColor(255, 255, 255));
 }
 

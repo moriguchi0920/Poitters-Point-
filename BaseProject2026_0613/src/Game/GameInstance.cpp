@@ -3,12 +3,17 @@
 //! @brief	ゲームインスタンス (最初から最後まで存在する)
 //---------------------------------------------------------------------------
 #include "GameInstance.h"
+#include "Game/Scene/PoittersPoint_Loading.h"
+#include "Game/System/PoittersPoint_Option.h"
 
 //---------------------------------------------------------------------------------
 //!	初期化
 //---------------------------------------------------------------------------------
 bool GameInit()
 {
+    // 保存したボリューム・明るさを反映
+    PoittersPoint::Option::Load();
+
     return true;
 }
 
@@ -31,4 +36,5 @@ void GameDraw()
 //---------------------------------------------------------------------------------
 void GameExit()
 {
+    PoittersPoint::PoittersPoint_Loading::ReleasePreload();
 }
