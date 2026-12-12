@@ -8,7 +8,7 @@
 #include "Game/Component/ComponentHitPoints.h"
 #include "Game/Component/ComponentStateMachine.h"
 #include "Game/Component/ComponentCharacterPhysics.h"
-#include "Game/Object/PoittersPoint_Player.h"
+#include "Game/System/PoittersPoint_Hit.h"
 #include "Game/System/PoittersPoint_PhysicsHelper.h"
 
 #include <System/Scene.h>
@@ -114,18 +114,8 @@ void Slime::Explode()
         float  strength = explosion_power_ * (1.0f - 0.5f * distance / std::max(explosion_radius_, 0.001f));
         float3 knock    = dir * strength + float3(0.0f, strength * 0.6f, 0.0f);
 
-        // キャラクター：パッシブと必殺ゲージは Player がまとめて処理する
-        if(auto character = std::dynamic_pointer_cast<Player>(obj)) {
-            character->TakeHit(explosion_damage_, knock, thrower.get());
-            continue;
-        }
-
-        hp->TakeDamage(explosion_damage_);
-
-        if(auto state_machine = obj->GetComponent<ComponentStateMachine>())
-            state_machine->KnockDown(knock);
-        else if(auto mover = obj->GetComponent<ComponentCharacterPhysics>())
-            mover->Launch(knock);
+        // ダメージと吹き飛び(キャラクターならパッシブ・必殺ゲージも)は共通の処理に任せる
+        ApplyHit(*obj, explosion_damage_, knock, thrower.get());
     }
 
     // 爆発エフェクトの生成

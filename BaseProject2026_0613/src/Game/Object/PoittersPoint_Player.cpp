@@ -191,8 +191,8 @@ void Player::TakeHit(float damage, const float3& knock, Object* attacker)
     const bool was_standing = hp && !hp->IsDead();
 
     if(was_standing && damage > 0.0f) {
-        // 騎士：受けるダメージを減らす
-        float final_damage = damage * data_.damage_taken_ratio_;
+        // 騎士：受けるダメージを減らす(データの入力ミスで回復しないよう 0 未満にはしない)
+        float final_damage = damage * std::max(data_.damage_taken_ratio_, 0.0f);
 
         // 忍者(きあいのハチマキ)：倒れるダメージを、確率で体力 1 で耐える
         const float current = hp->GetHitPoints();
@@ -218,7 +218,8 @@ void Player::TakeHit(float damage, const float3& knock, Object* attacker)
     }
 
     // パワー系：吹っ飛ぶ強さを弱める
-    const float3 final_knock = knock * data_.knockback_ratio_;
+    // (データの入力ミスで逆向きに飛ばないよう 0 未満にはしない)
+    const float3 final_knock = knock * std::max(data_.knockback_ratio_, 0.0f);
 
     if(auto state_machine = GetComponent<ComponentStateMachine>()) {
         // 持ち物を落としてダウン

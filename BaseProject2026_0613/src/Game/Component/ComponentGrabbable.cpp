@@ -7,7 +7,7 @@
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentDropShadow.h>
-#include <Game/Object/PoittersPoint_Player.h>
+#include <Game/System/PoittersPoint_Hit.h>
 #include <System/Component/ComponentAttachModel.h>    // 掴み中の追従（手の位置）取得用
 #include <System/Component/ComponentHitInfo.h>
 #include <System/Physics/RigidBody.h>
@@ -203,21 +203,8 @@ void ComponentGrabbable::HitTarget(Object* target)
 
     float3 knock = dir * knockback_power_ + float3(0.0f, knockback_up_, 0.0f);
 
-    // キャラクター：パッシブ(ダメージ軽減・吹っ飛びにくさ・きあいのハチマキ)と必殺ゲージは Player がまとめて処理する
-    if(auto character = dynamic_cast<PoittersPoint::Player*>(target)) {
-        character->TakeHit(damage_, knock, thrower_.lock().get());
-        return;
-    }
-
-    hp->TakeDamage(damage_);
-
-    if(auto state_machine = target->GetComponent<ComponentStateMachine>()) {
-        // キャラクター：持ち物を落としてダウン
-        state_machine->KnockDown(knock);
-    }
-    else if(auto mover = target->GetComponent<ComponentCharacterPhysics>()) {
-        mover->Launch(knock);
-    }
+    // ダメージと吹き飛び(キャラクターならパッシブ・必殺ゲージも)は共通の処理に任せる
+    PoittersPoint::ApplyHit(*target, damage_, knock, thrower_.lock().get());
 }
 
 bool ComponentGrabbable::IsAlreadyHit(const Object* target) const

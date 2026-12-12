@@ -5,13 +5,14 @@
 //---------------------------------------------------------------------------
 #include <System/Scene.h>
 #include "Game/System/PoittersPoint_CharacterData.h"
+#include "Game/System/PoittersPoint_HitReceiver.h"
 
 class ComponentGrabbable;
 namespace PoittersPoint {
 // namespace PoittersPoint
 
 USING_PTR(Player);
-class Player : public Object
+class Player : public Object, public IHitReceiver
 {
 public:
     BP_OBJECT_DECL(Player, "PoittersPoint::Player");
@@ -64,7 +65,7 @@ public:
     float GetDodgeDistance() const { return data_.dodge_distance_; }
 
     //------------------------------------------------------------------
-    //! @name 被弾 (投げ物・爆発など、キャラクターへの攻撃はすべてここを通す)
+    //! @name 被弾 (IHitReceiver。攻撃する側は PoittersPoint_Hit.h の ApplyHit を使う)
     //------------------------------------------------------------------
     //@{
     //! @brief 攻撃を受ける
@@ -75,7 +76,7 @@ public:
     //! @param damage   ダメージ(パッシブを反映する前)
     //! @param knock    吹き飛ばす速度(単位/秒。パッシブを反映する前)
     //! @param attacker 攻撃した人(投げた人。いなければ nullptr)
-    void TakeHit(float damage, const float3& knock, Object* attacker);
+    void TakeHit(float damage, const float3& knock, Object* attacker) override;
 
     //! @brief 最後に「きあいのハチマキ」で耐えてからの時間(秒。耐えたことが無ければ大きい値)
     //! HUD の「こらえた!」の表示に使う
@@ -124,7 +125,7 @@ private:
     float time_since_endure_ = 999.0f;
 
     // 参加枠(SetEntry で設定する)
-    int         slot_     = -1;
+    int         slot_ = -1;
     std::string label_;
     bool        is_human_ = false;
 

@@ -45,7 +45,8 @@ public:
     void AddGauge(float amount);
 
     //! @brief 溜まる速さの倍率を設定する(キャラクターのデータから設定する)
-    void SetGainRatio(float ratio) { gain_ratio_ = ratio; }
+    //! (0 未満はゲージが減ってしまうので 0 にする)
+    void SetGainRatio(float ratio) { gain_ratio_ = ratio > 0.0f ? ratio : 0.0f; }
 
     //! @brief 溜まる速さの倍率
     float GetGainRatio() const { return gain_ratio_; }
