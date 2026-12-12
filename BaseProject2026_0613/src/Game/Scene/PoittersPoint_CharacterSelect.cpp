@@ -75,8 +75,13 @@ constexpr float CHANGE_TIME      = 0.28f;    //!< キャラクター切り替え
 constexpr float READY_STAMP_TIME = 0.32f;    //!< READY! のスタンプが押されるまでの長さ(秒)
 constexpr float READY_JUMP_TIME  = 0.45f;    //!< READY にした時にモデルが跳ぶ長さ(秒)
 
-//! 最後に決定した枠ごとのキャラクター
-std::array<CharacterType, SLOT_COUNT> g_last_selection = {CharacterType::Knight, CharacterType::Knight, CharacterType::Knight, CharacterType::Knight};
+//! 最後に START した時の枠ごとの決定内容(キャラクターセレクトを通らずに Stage を開いた時は、1P が人間で全員が騎士)
+std::array<PoittersPoint_CharacterSelect::SlotEntry, SLOT_COUNT> g_last_entries = {{
+    {CharacterType::Knight, true},
+    {CharacterType::Knight, false},
+    {CharacterType::Knight, false},
+    {CharacterType::Knight, false},
+}};
 
 //! 基準解像度の座標を実際の画面の座標に変える(縦横比が違う時は中央に寄せる)
 struct Layout
@@ -210,12 +215,6 @@ const CardTheme& GetTheme(int index)
 const char* GetCharacterName(int index)
 {
     return GetCharacterData(static_cast<CharacterType>(std::clamp(index, 0, CHAR_COUNT - 1))).name_;
-}
-
-//! 枠の表示名(ゲーム本編と同じ。人間は 1P、CPU は CPU1・CPU2…)
-std::string GetSlotLabel(int slot, bool is_human)
-{
-    return is_human ? std::to_string(slot + 1) + "P" : "CPU" + std::to_string(slot);
 }
 
 //===========================================================================
@@ -846,9 +845,15 @@ void DeleteFont(int& font)
 }
 }    // namespace
 
-const std::array<CharacterType, PoittersPoint_CharacterSelect::SLOT_COUNT>& PoittersPoint_CharacterSelect::GetLastSelection()
+const std::array<PoittersPoint_CharacterSelect::SlotEntry, PoittersPoint_CharacterSelect::SLOT_COUNT>& PoittersPoint_CharacterSelect::GetLastEntries()
 {
-    return g_last_selection;
+    return g_last_entries;
+}
+
+std::string PoittersPoint_CharacterSelect::GetSlotLabel(int slot, bool is_human)
+{
+    // 人間は枠の番号で 1P〜4P、CPU は CPU1〜CPU3(2〜4 番目の枠)
+    return is_human ? std::to_string(slot + 1) + "P" : "CPU" + std::to_string(slot);
 }
 
 //! @brief 初期化
@@ -858,9 +863,9 @@ bool PoittersPoint_CharacterSelect::Init()
     // 最初に1回動作する
     // ただし trueを返さなければ Initに何回も来る仕様。
 
-    state_            = SelectState::SelectCharacter;
-    focus_slot_       = 0;
-    focus_button_     = BottomButton::Decide;
+    state_        = SelectState::SelectCharacter;
+    focus_slot_   = 0;
+    focus_button_ = BottomButton::Decide;
     back_popup_.Init();
     time_             = 0.0f;
     Background_image_ = LoadGraph("data/Game/Image/c_b_.png");    //　背景画像
@@ -1030,9 +1035,9 @@ void PoittersPoint_CharacterSelect::updateSlotModels()
         // READY にした瞬間は、大きく跳んで正面を向く(「決めた!」の動き)
         float yaw = MODEL_YAW;
         if(s.ready_) {
-            const float rt = std::min(s.ready_time_ / READY_JUMP_TIME, 1.0f);
-            hop += sinf(rt * DX_PI_F) * 2.6f;
-            yaw = MODEL_YAW * (1.0f - EaseOut(rt));    // 斜め → 正面
+            const float rt  = std::min(s.ready_time_ / READY_JUMP_TIME, 1.0f);
+            hop            += sinf(rt * DX_PI_F) * 2.6f;
+            yaw             = MODEL_YAW * (1.0f - EaseOut(rt));    // 斜め → 正面
         }
         obj->SetTranslate({pos.x, pos.y + hop, pos.z});
         obj->SetRotationAxisXYZ({0.0f, yaw + spin, 0.0f});
@@ -1142,9 +1147,10 @@ void PoittersPoint_CharacterSelect::Update()
         }
         // 「START」ボタン: ステージへ遷移！
         else if(key_decide) {
-            // 選んだキャラクターを残す(Stage の Init で GetLastSelection から読む)
+            // 選んだキャラクターと、人間 / CPU のどちらかを残す(Stage の Init で GetLastEntries から読む)
             for(int i = 0; i < SLOT_COUNT; ++i) {
-                g_last_selection[i] = static_cast<CharacterType>(slots_[i].chara_);
+                g_last_entries[i].type_     = static_cast<CharacterType>(slots_[i].chara_);
+                g_last_entries[i].is_human_ = slots_[i].is_human_;
             }
             // 決定音があれば鳴らす
             if(se_decide_ != -1)
@@ -1449,7 +1455,16 @@ void PoittersPoint_CharacterSelect::drawReadyStamp(int slot) const
     const float half_w = r.w_ * 0.5f * band_k;
     SetClip(r.left_, model_t, r.right_, model_b);
     SetAlpha(0.7f);
-    DrawQuadrangleAA(r.cx() - half_w, cy - band_h * 0.5f + l.S(6.0f), r.cx() + half_w, cy - band_h * 0.5f - l.S(6.0f), r.cx() + half_w, cy + band_h * 0.5f - l.S(6.0f), r.cx() - half_w, cy + band_h * 0.5f + l.S(6.0f), LerpColor(slot_color, GetColor(0, 0, 0), 0.55f), TRUE);
+    DrawQuadrangleAA(r.cx() - half_w,
+                     cy - band_h * 0.5f + l.S(6.0f),
+                     r.cx() + half_w,
+                     cy - band_h * 0.5f - l.S(6.0f),
+                     r.cx() + half_w,
+                     cy + band_h * 0.5f - l.S(6.0f),
+                     r.cx() - half_w,
+                     cy + band_h * 0.5f + l.S(6.0f),
+                     LerpColor(slot_color, GetColor(0, 0, 0), 0.55f),
+                     TRUE);
     ResetBlend();
     SetAdd(0.6f);
     DrawLineAA(r.cx() - half_w, cy - band_h * 0.5f + l.S(6.0f), r.cx() + half_w, cy - band_h * 0.5f - l.S(6.0f), slot_color, l.S(2.0f));
@@ -1501,39 +1516,68 @@ void PoittersPoint_CharacterSelect::drawReadyStamp(int slot) const
     }
 }
 
-//! 全員 READY になった瞬間、画面の真ん中を右から左へ横切る「ALL READY!」の帯
+//! 全員 READY の間ずっと、画面の真ん中に出しておく「ALL READY!」の帯
+//! 全員 READY になった瞬間に右から勢いよく入り、その後は帯に光が流れ続ける(READY を取り消すと消える)
 void PoittersPoint_CharacterSelect::drawAllReadyBanner() const
 {
-    constexpr float TOTAL = 1.1f;
-    const float     t     = all_ready_time_;
-    if(t >= TOTAL || state_ != SelectState::FocusDecideButton)
+    if(state_ != SelectState::FocusDecideButton)
         return;
 
     const Layout       l;
     const unsigned int dark  = GetColor(20, 14, 30);
-    const float        in    = EaseOut(std::min(t / 0.22f, 1.0f));                         // 右から入る
-    const float        out   = std::max((t - (TOTAL - 0.22f)) / 0.22f, 0.0f);              // 左へ抜ける
-    const float        off   = l.S(BASE_W) * ((1.0f - in) - out * out);                    // 帯の横のずれ
+    const float        t     = all_ready_time_;
+    const float        in    = EaseOut(std::min(t / 0.22f, 1.0f));    // 右から入る
+    const float        off   = l.S(BASE_W) * (1.0f - in);             // 帯の横のずれ
     const float        cy    = l.Y(CARD_TOP + CARD_HEIGHT * 0.42f);
-    const float        h     = l.S(96.0f) * (1.0f - out * 0.5f);
+    const float        h     = l.S(96.0f);
     const float        left  = l.X(0.0f);
     const float        right = l.X(BASE_W);
 
     // 帯(斜めの平行四辺形)。1P のキャラクターの色
     const CardTheme& theme = GetTheme(slots_[0].chara_);
     SetAlpha(0.85f);
-    DrawQuadrangleAA(left + off - l.S(40.0f), cy - h * 0.5f, right + off + l.S(40.0f), cy - h * 0.5f, right + off, cy + h * 0.5f, left + off - l.S(80.0f), cy + h * 0.5f, LerpColor(theme.accent_, GetColor(0, 0, 0), 0.45f), TRUE);
+    DrawQuadrangleAA(left + off - l.S(40.0f),
+                     cy - h * 0.5f,
+                     right + off + l.S(40.0f),
+                     cy - h * 0.5f,
+                     right + off,
+                     cy + h * 0.5f,
+                     left + off - l.S(80.0f),
+                     cy + h * 0.5f,
+                     LerpColor(theme.accent_, GetColor(0, 0, 0), 0.45f),
+                     TRUE);
     ResetBlend();
     SetAdd(0.8f);
     DrawLineAA(left + off - l.S(40.0f), cy - h * 0.5f, right + off + l.S(40.0f), cy - h * 0.5f, GetColor(255, 240, 120), l.S(3.0f));
     DrawLineAA(left + off - l.S(80.0f), cy + h * 0.5f, right + off, cy + h * 0.5f, GetColor(255, 240, 120), l.S(3.0f));
     ResetBlend();
 
-    // 文字(帯より少し遅れて、少し速く動く)
+    // 入り終わった後は、帯の上を斜めの光が 2.2 秒ごとに左から右へ流れる(止まって見えないように)
+    if(in >= 1.0f) {
+        const float cycle = fmodf(t, 2.2f) / 1.0f;    // 0→1 の間だけ流れる
+        if(cycle < 1.0f) {
+            const float sw = l.S(70.0f);    // 光の幅
+            const float sx = left - sw * 2.0f + (right - left + sw * 4.0f) * cycle;
+            SetDrawArea(static_cast<int>(left), static_cast<int>(cy - h * 0.5f), static_cast<int>(ceilf(right)), static_cast<int>(ceilf(cy + h * 0.5f)));
+            SetAdd(0.22f);
+            DrawQuadrangleAA(
+                sx, cy - h * 0.5f, sx + sw, cy - h * 0.5f, sx + sw - l.S(40.0f), cy + h * 0.5f, sx - l.S(40.0f), cy + h * 0.5f, GetColor(255, 245, 200), TRUE);
+            ResetBlend();
+            SetDrawArea(0, 0, WINDOW_W, WINDOW_H);
+        }
+    }
+
+    // 文字(帯より少し遅れて、少し速く動く)。残っている間はゆっくり光が脈打つ
     const char* text = "ALL READY!";
     const float tw   = static_cast<float>(GetDrawStringWidthToHandle(text, static_cast<int>(strlen(text)), font_banner_));
     const float th   = static_cast<float>(GetFontSizeToHandle(font_banner_));
-    DrawStringFToHandle(l.X(BASE_W * 0.5f) - tw * 0.5f + off * 1.3f, cy - th * 0.5f, text, GetColor(255, 240, 120), font_banner_, dark);
+    const float tx   = l.X(BASE_W * 0.5f) - tw * 0.5f + off * 1.3f;
+    DrawStringFToHandle(tx, cy - th * 0.5f, text, GetColor(255, 240, 120), font_banner_, dark);
+    if(in >= 1.0f) {
+        SetAdd(0.18f * (0.5f + 0.5f * sinf(time_ * 3.0f)));
+        DrawStringFToHandle(tx, cy - th * 0.5f, text, GetColor(255, 255, 255), font_banner_);
+        ResetBlend();
+    }
 }
 
 //! 下のボタンを1つ描く。選んでいる時は 1P のキャラクターの色で光らせる
@@ -1568,14 +1612,14 @@ void PoittersPoint_CharacterSelect::drawBottomButton(float x, float y, float w, 
     const unsigned int text_color = focused ? GetColor(255, 255, 255) : GetColor(200, 200, 210);
     if(back) {
         // 左向きの矢印 + 文字。選んでいる時は矢印が左へ小さく揺れる
-        const float tw    = static_cast<float>(GetDrawStringWidthToHandle(text, static_cast<int>(strlen(text)), font_button_));
-        const float aw    = l.S(14.0f);
-        const float gap   = l.S(8.0f);
-        const float left  = x + (w - (aw + gap + tw)) * 0.5f;
-        const float cy    = y + h * 0.5f;
-        const float sway  = focused ? -fabsf(sinf(time_ * 5.0f)) * l.S(3.0f) : 0.0f;
-        const float ax    = left + sway;
-        const float e     = 2.0f;
+        const float tw   = static_cast<float>(GetDrawStringWidthToHandle(text, static_cast<int>(strlen(text)), font_button_));
+        const float aw   = l.S(14.0f);
+        const float gap  = l.S(8.0f);
+        const float left = x + (w - (aw + gap + tw)) * 0.5f;
+        const float cy   = y + h * 0.5f;
+        const float sway = focused ? -fabsf(sinf(time_ * 5.0f)) * l.S(3.0f) : 0.0f;
+        const float ax   = left + sway;
+        const float e    = 2.0f;
         DrawTriangleAA(ax - e, cy, ax + aw + e, cy - aw * 0.7f - e, ax + aw + e, cy + aw * 0.7f + e, dark, TRUE);
         DrawTriangleAA(ax, cy, ax + aw, cy - aw * 0.7f, ax + aw, cy + aw * 0.7f, focused ? theme.light_ : text_color, TRUE);
         DrawStringLeft(left + aw + gap, cy, text, text_color, font_button_, dark);
@@ -1617,8 +1661,8 @@ void PoittersPoint_CharacterSelect::drawGuide()
     if(selecting && !slots_[focus_slot_].ready_) {
         entries = {
             {{GuideKey::Left, GuideKey::Right},         u8"枠を選ぶ"},
-            {{GuideKey::Up, GuideKey::Down}, u8"キャラクター変更"},
-            {         {GuideKey::Space},             u8"決定"},
+            {   {GuideKey::Up, GuideKey::Down}, u8"キャラクター変更"},
+            {                {GuideKey::Space},             u8"決定"},
         };
     }
     else if(selecting) {
@@ -1629,9 +1673,9 @@ void PoittersPoint_CharacterSelect::drawGuide()
     }
     else {
         entries = {
-            {{GuideKey::Left, GuideKey::Right},             u8"ボタンを選ぶ"},
-            {         {GuideKey::Space}, focus_button_ == BottomButton::Decide ? u8"ゲーム開始" : u8"タイトルに戻る"},
-            {             {GuideKey::Up},     u8"取り消し"},
+            {{GuideKey::Left, GuideKey::Right},                                                            u8"ボタンを選ぶ"},
+            {                {GuideKey::Space}, focus_button_ == BottomButton::Decide ? u8"ゲーム開始" : u8"タイトルに戻る"},
+            {                   {GuideKey::Up},                                                                u8"取り消し"},
         };
     }
 

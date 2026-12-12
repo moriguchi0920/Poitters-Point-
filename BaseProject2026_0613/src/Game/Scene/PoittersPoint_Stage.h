@@ -69,10 +69,17 @@ private:
 
     std::weak_ptr<Ground> ground_;    //!< ステージ(範囲・地面の高さの取得用)
 
+    //! @brief 人間が操作するキャラクターを生成する
+    //! @param position 出現位置
+    //! @param type     キャラクターの種類
+    //! @param slot     枠の番号(0〜3。HUD の並び・色と、1P〜4P の表示に使う)
+    void createHuman(const float3& position, CharacterType type, int slot);
+
     //! @brief CPUキャラクターを生成する
     //! @param position 出現位置
-    //! @param type     キャラクターの種類 (@todo キャラクターセレクトの結果を使う ToDo A6)
-    void createCPU(const float3& position, CharacterType type = CharacterType::Knight);
+    //! @param type     キャラクターの種類
+    //! @param slot     枠の番号(HUD の並び・色と CPU1〜 の表示に使う)。-1 なら4人の後ろの番号(デバッグの CPU 追加用)
+    void createCPU(const float3& position, CharacterType type = CharacterType::Knight, int slot = -1);
 
     //! @brief (デバッグ用)CPUを1体倒す(HPを0にして脱落させる)
     void defeatCPU();
@@ -96,7 +103,8 @@ private:
     //! @brief 勝敗表示などに使うキャラクターの表示名("1P" / "CPU1" など)
     std::string getCharacterLabel(const PlayerPtr& character) const;
 
-    int cpu_count_ = 0;    //!< これまでに生成したCPUの数(名前付け用)
+    int cpu_count_   = 0;    //!< これまでに生成したCPUの数(デバッグで追加した CPU の枠の番号に使う)
+    int human_count_ = 0;    //!< 生成した人間のキャラクターの数
 
     HUD hud_;    //!< 試合中の画面表示(体力の枠・頭上の 1P / CPU 表示・操作の案内)
 

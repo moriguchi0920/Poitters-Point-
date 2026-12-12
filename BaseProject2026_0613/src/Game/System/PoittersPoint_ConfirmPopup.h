@@ -72,12 +72,12 @@ private:
     //! BackSpace のキーの形を描く。描いた幅を返す
     float drawBackSpaceKey(float x, float cy, float key_h, float scale, float alpha) const;
 
-    State        state_    = State::Closed;
-    Result       result_   = Result::None;    //!< 閉じた後に返す結果
-    bool         yes_      = false;           //!< 「はい」を選んでいるか
-    float        time_     = 0.0f;            //!< 開いてからの時間(秒)
-    float        close_    = 0.0f;            //!< 閉じ始めてからの時間(秒)
-    float        pressed_  = 0.0f;            //!< 決定を押した直後のボタンのへこみ(1→0)
+    State        state_   = State::Closed;
+    Result       result_  = Result::None;    //!< 閉じた後に返す結果
+    bool         yes_     = false;           //!< 「はい」を選んでいるか
+    float        time_    = 0.0f;            //!< 開いてからの時間(秒)
+    float        close_   = 0.0f;            //!< 閉じ始めてからの時間(秒)
+    float        pressed_ = 0.0f;            //!< 決定を押した直後のボタンのへこみ(1→0)
     std::string  title_;
     std::string  message_;
     unsigned int accent_ = 0;

@@ -30,9 +30,22 @@ public:
     //! 枠の数(最大プレイ人数)
     static constexpr int SLOT_COUNT = 4;
 
-    //! @brief 最後に決定した、枠ごとのキャラクター(0 番目が 1P)
-    //! @note  Stage の Init でここを読み、1P と CPU のキャラクターにする
-    static const std::array<CharacterType, SLOT_COUNT>& GetLastSelection();
+    //! @brief 枠1つ分の、ステージに渡す決定内容
+    struct SlotEntry
+    {
+        CharacterType type_     = CharacterType::Knight;    //!< 選んだキャラクター
+        bool          is_human_ = false;                    //!< 人間が操作する枠か(false なら CPU)
+        // @todo パッドで4人対戦にする時(ToDo A4)は、どのパッドで操作するかもここに入れる
+    };
+
+    //! @brief 最後に START した時の、枠ごとの決定内容(0 番目が 1P の枠)
+    //! @note  Stage の Init でここを読み、人間の枠はプレイヤー、それ以外は CPU として作る。
+    //!        キャラクターセレクトを通らずに Stage を開いた時は、1P が人間で全員が騎士
+    static const std::array<SlotEntry, SLOT_COUNT>& GetLastEntries();
+
+    //! @brief 枠の表示名(人間は 1P〜4P、CPU は CPU1〜CPU3。枠の番号で決まる)
+    //! @note  キャラクターセレクトとステージ(HUD・頭上の表示)で同じ名前にするため、ここにまとめる
+    static std::string GetSlotLabel(int slot, bool is_human);
 
     //! @brief 初期化
     //! @return 初期化済み
@@ -100,21 +113,21 @@ private:
     void setReady(int slot, bool ready);        //!< 枠を READY にする / 取り消す(演出と音も出す)
     int  readyCount() const;                    //!< READY の枠の数
     bool isAllReady() const { return readyCount() == SLOT_COUNT; }
-    void drawReadyStamp(int slot) const;        //!< READY の枠に押すスタンプと、決めた瞬間の光
-    void drawAllReadyBanner() const;            //!< 全員 READY になった時に画面を横切る帯
-    void createSlotModel(int slot);             //!< 枠のキャラクターのモデルを作る(作り直す)
-    void updateSlotModels();                    //!< モデルを枠の位置に合わせる・切り替え演出
+    void drawReadyStamp(int slot) const;    //!< READY の枠に押すスタンプと、決めた瞬間の光
+    void drawAllReadyBanner() const;        //!< 全員 READY になった時に画面を横切る帯
+    void createSlotModel(int slot);         //!< 枠のキャラクターのモデルを作る(作り直す)
+    void updateSlotModels();                //!< モデルを枠の位置に合わせる・切り替え演出
     void playCursorSE();
 
     SelectState state_ = SelectState::SelectCharacter;    // 現在の状態
 
     std::array<Slot, SLOT_COUNT> slots_;
-    int                          focus_slot_ = 0;    // ←→ で選んでいる枠
+    int                          focus_slot_   = 0;                       // ←→ で選んでいる枠
     BottomButton                 focus_button_ = BottomButton::Decide;    // 下のボタンのどちらを選んでいるか
 
     ConfirmPopup back_popup_;    // タイトルに戻るかの確認(BackSpace か「戻る」ボタンで開く)
 
-    void openBackPopup();    //!< タイトルに戻るかの確認を開く
+    void openBackPopup();                                                                                          //!< タイトルに戻るかの確認を開く
     void drawBottomButton(float x, float y, float w, float h, const char* text, bool focused, bool back) const;    //!< 下のボタンを1つ描く
 
     int Background_image_ = -1;    //背景

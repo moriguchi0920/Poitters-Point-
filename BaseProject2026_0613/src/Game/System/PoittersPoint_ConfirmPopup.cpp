@@ -142,7 +142,10 @@ float LayoutScale()
 }
 
 //! 文字のふち・影の色(キャラクターセレクトと同じ)。DxLib の初期化後に呼ぶ
-unsigned int Dark() { return GetColor(20, 14, 30); }
+unsigned int Dark()
+{
+    return GetColor(20, 14, 30);
+}
 }    // namespace
 
 void ConfirmPopup::Init()
@@ -165,7 +168,7 @@ void ConfirmPopup::Init()
     load(key_right_, "Right");
     load(key_space_, "Space");
 
-    const float s = LayoutScale();
+    const float s    = LayoutScale();
     auto        size = [s](float v) { return static_cast<int>(v * s); };
     font_title_      = CreateUtf8Font(size(34), 9, 3);
     font_message_    = CreateUtf8Font(size(18), 6, 2);
@@ -407,13 +410,13 @@ void ConfirmPopup::drawButton(float cx, float cy, float w, float h, const char* 
     const float appear = state_ == State::Closing ? 1.0f - std::clamp(close_ / CLOSE_TIME, 0.0f, 1.0f) : std::clamp(time_ / OPEN_TIME, 0.0f, 1.0f);
 
     // 決定した直後は少し縮める
-    const float press = focused ? 1.0f - 0.06f * pressed_ : 1.0f;
-    w *= press;
-    h *= press;
-    const float x1 = cx - w * 0.5f;
-    const float y1 = cy - h * 0.5f;
-    const float x2 = cx + w * 0.5f;
-    const float y2 = cy + h * 0.5f;
+    const float press  = focused ? 1.0f - 0.06f * pressed_ : 1.0f;
+    w                 *= press;
+    h                 *= press;
+    const float x1     = cx - w * 0.5f;
+    const float y1     = cy - h * 0.5f;
+    const float x2     = cx + w * 0.5f;
+    const float y2     = cy + h * 0.5f;
 
     unsigned int top    = GetColor(70, 70, 82);
     unsigned int bottom = GetColor(36, 36, 46);
@@ -438,14 +441,8 @@ void ConfirmPopup::drawButton(float cx, float cy, float w, float h, const char* 
 
     const unsigned int text_color = focused ? GetColor(255, 255, 255) : GetColor(170, 170, 185);
     const float        ts         = scale * press;
-    DrawExtendStringFToHandle(cx - TextWidth(text, font_button_) * ts * 0.5f,
-                              cy - GetFontSizeToHandle(font_button_) * ts * 0.5f,
-                              ts,
-                              ts,
-                              text,
-                              text_color,
-                              font_button_,
-                              Dark());
+    DrawExtendStringFToHandle(
+        cx - TextWidth(text, font_button_) * ts * 0.5f, cy - GetFontSizeToHandle(font_button_) * ts * 0.5f, ts, ts, text, text_color, font_button_, Dark());
 
     // 選んでいるボタンの上に、弾む三角のカーソル(キャラクターセレクトと同じ形)
     if(focused) {
@@ -481,8 +478,8 @@ void ConfirmPopup::drawGuide(float cx, float cy, float scale) const
     const char* t_decide = u8"決定";
     const char* t_cancel = u8"やめる";
 
-    const float total = key_w(key_left_) + gap + key_w(key_right_) + gap + text_w(t_select) + sep + key_w(key_space_) + gap + text_w(t_decide) + sep + bs_w + gap +
-                        text_w(t_cancel);
+    const float total = key_w(key_left_) + gap + key_w(key_right_) + gap + text_w(t_select) + sep + key_w(key_space_) + gap + text_w(t_decide) + sep + bs_w +
+                        gap + text_w(t_cancel);
     float x = cx - total * 0.5f;
 
     SetAlpha(0.85f * appear);

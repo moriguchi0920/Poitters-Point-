@@ -60,6 +60,8 @@ bool PoittersPoint_Stage::Init()
     countdown_    = COUNTDOWN_TIME;
     play_time_    = 0.0f;
     cpu_count_    = 0;
+    human_count_  = 0;
+    player_.reset();
     last_standing_.clear();
     last_result_ = {};
     timer_.SetMaxTime(MATCH_TIME);
@@ -84,16 +86,27 @@ bool PoittersPoint_Stage::Init()
 #endif
 #if 1    //プレイヤー作成
     // キャラクターのデータ(モデル・性能)は PoittersPoint_CharacterData.cpp にまとめてある
-    // キャラクターセレクトで選んだキャラクターを使う(0 番目の枠が 1P、1〜3 番目が CPU)
-    const auto& selection = PoittersPoint_CharacterSelect::GetLastSelection();
-    auto        player    = Player::Spawn(selection[0], "", {0.0f, 8.0f, 0.0f});
-    // プレイヤー入力用のステートマシンをここで付与する(Player::Initでは付与しない)
-    player->AddComponent<ComponentPlayerState>();
-    // HUD の並び・色(1P は 0 番の枠)と頭上の表示名
-    // @todo 4人対戦(ToDo A4)で人間が複数になったら、何P かをここで割り当てる
-    player->SetEntry(0, "1P", true);
-    // 勝敗判定のために操作プレイヤーを覚えておく
-    player_ = player;
+    // キャラクターセレクトで決めた内容(枠ごとのキャラクターと、人間 / CPU)のとおりに4人を作る
+    //  人間の枠 → キーボードで操作するプレイヤー(表示は 1P〜4P)
+    //  CPU の枠 → CPU(表示は CPU1〜CPU3)
+    {
+        // 枠ごとの出現位置(0 番目の枠が真ん中)
+        static const float3 SPAWN_POSITIONS[PoittersPoint_CharacterSelect::SLOT_COUNT] = {
+            {  0.0f, 8.0f,   0.0f},
+            { 40.0f, 8.0f, -30.0f},
+            {-45.0f, 8.0f,  25.0f},
+            { 10.0f, 8.0f,  55.0f},
+        };
+        const auto& entries = PoittersPoint_CharacterSelect::GetLastEntries();
+        for(int slot = 0; slot < PoittersPoint_CharacterSelect::SLOT_COUNT; ++slot) {
+            if(entries[slot].is_human_) {
+                createHuman(SPAWN_POSITIONS[slot], entries[slot].type_, slot);
+            }
+            else {
+                createCPU(SPAWN_POSITIONS[slot], entries[slot].type_, slot);
+            }
+        }
+    }
 
     //Scene::Object::Create<Player>();
 #else
@@ -144,11 +157,6 @@ bool PoittersPoint_Stage::Init()
     //for(int i = 0; i < MAX_ENEMIES; i++) {
     //    Scene::Object::Create<Enemy>();
     //}
-
-    // CPUキャラクター(操作プレイヤーと合わせて4人対戦)
-    createCPU({40.0f, 8.0f, -30.0f}, selection[1]);
-    createCPU({-45.0f, 8.0f, 25.0f}, selection[2]);
-    createCPU({10.0f, 8.0f, 55.0f}, selection[3]);
 
     //for(int i = 0; i < 5; i++) {
     //    Scene::Object::Create<Bullet>();
@@ -538,13 +546,34 @@ void PoittersPoint_Stage::setCharactersLocked(bool locked)
     }
 }
 
-void PoittersPoint_Stage::createCPU(const float3& position, CharacterType type)
+void PoittersPoint_Stage::createHuman(const float3& position, CharacterType type, int slot)
+{
+    human_count_++;
+    const std::string label  = PoittersPoint_CharacterSelect::GetSlotLabel(slot, true);
+    auto              player = Player::Spawn(type, "", position);
+    // プレイヤー入力用のステートマシンをここで付与する(Player::Initでは付与しない)
+    // @todo パッドで4人対戦にする時(ToDo A4)は、その枠のパッドで操作するようにする(今はどの人間もキーボード)
+    player->AddComponent<ComponentPlayerState>();
+    // HUD の並び・色(枠の番号)と頭上の表示名(1P〜4P)
+    player->SetEntry(slot, label, true);
+    // 勝敗判定のために操作プレイヤーを覚えておく(一番若い番号の人間)
+    // @todo 人間が複数になったら、勝敗の判定と結果の画面を人間ごとにする(ToDo A4 / A11)
+    if(player_.expired()) {
+        player_ = player;
+    }
+}
+
+void PoittersPoint_Stage::createCPU(const float3& position, CharacterType type, int slot)
 {
     cpu_count_++;
-    const std::string name          = "CPU" + std::to_string(cpu_count_);
+    // 枠の番号が無い時(デバッグの CPU 追加)は、4人の後ろの番号を使う
+    if(slot < 0) {
+        slot = cpu_count_ + human_count_ - 1;
+    }
+    const std::string name          = PoittersPoint_CharacterSelect::GetSlotLabel(slot, false);
     auto              cpu_character = Player::Spawn(type, name, position);
-    // HUD の枠は 1P の後ろに並べる(CPU1 は 1 番の枠)
-    cpu_character->SetEntry(cpu_count_, name, false);
+    // HUD の並び・色(枠の番号)と頭上の表示名(CPU1〜)
+    cpu_character->SetEntry(slot, name, false);
     // CPU用のステートマシンをここで付与する(Player::Initでは付与しない)
     cpu_character->AddComponent<ComponentCPUState>();
 }

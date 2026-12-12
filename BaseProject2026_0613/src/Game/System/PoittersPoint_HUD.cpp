@@ -288,7 +288,7 @@ void HUD::drawPanels(const std::vector<PlayerPtr>& characters, const Frame& fram
         // キャラクター名
         //  体力の数字(または「脱落」)の左端までに収まらない長い名前(魔法使い など)は横に縮めて描く
         {
-            const char* name = character->GetCharacterStatus().name_;
+            const char* name         = character->GetCharacterStatus().name_;
             int         hp_text_font = font_hp_;
             const char* hp_text      = u8"脱落";
             if(retired) {
