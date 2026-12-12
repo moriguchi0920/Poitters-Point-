@@ -32,6 +32,14 @@ public:
     //! @brief GUI表示(調整用パラメーター)
     void GUI() override;
 
+    //! @brief カメラシェイクを開始する
+    //! @param duration  揺れる時間(秒)
+    //! @param intensity 揺れの強さ(ワールド座標単位の最大オフセット)
+    void StartShake(float duration = 0.25f, float intensity = 3.0f);
+
+    //! @brief シーン内のカメラに対してシェイクを開始する
+    static void Shake(float duration = 0.25f, float intensity = 3.0f);
+
     //! @brief 生存者が作る図形と中心点のデバッグ描画を切り替える
     void SetDebugDraw(bool enable) { debug_draw_ = enable; }
     bool IsDebugDraw() const { return debug_draw_; }
@@ -51,8 +59,14 @@ private:
     //! @brief カメラの前方向(注視点へ向かう向き)
     float3 GetForward() const;
 
+    //! @brief シェイクの残り時間を進め、現在のオフセット量を計算する
+    float3 CalcShakeOffset(float dt);
+
     //! @brief 現在の注視点・距離をカメラコンポーネントへ反映
-    void ApplyToCamera();
+    // void ApplyToCamera();
+
+    //! @brief 現在の注視点・距離・シェイクオフセットをカメラコンポーネントへ反映
+    void ApplyToCamera(const float3& shake_offset);
 
 private:
     //---------------------------------------------------------------
@@ -78,6 +92,14 @@ private:
     float fall_out_height_     = -30.0f;          //!< これより下に落ちたキャラクターは生存者から除外
 
     bool debug_draw_ = false;    //!< 生存者が作る図形と中心点を描画する
+
+    //---------------------------------------------------------------
+    // カメラシェイク状態
+    //---------------------------------------------------------------
+    float shake_timer_          = 0.0f;     //!< シェイクの残り時間(秒)
+    float shake_duration_       = 0.25f;    //!< シェイクの総時間(秒)
+    float shake_intensity_      = 0.0f;     //!< シェイクの最大強度
+    float shake_decay_exponent_ = 1.5f;     //!< 減衰カーブの強さ(大きいほど早く収まる)
 
     //---------------------------------------------------------------
     // 実行時の状態

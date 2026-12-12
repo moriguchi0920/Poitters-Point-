@@ -24,9 +24,9 @@ public:
     float GetProgress() const;
 
 private:
-    float lift_time_  = 1.0f;    //!< 持ち上げにかかる残り時間
-    float lift_total_ = 1.0f;    //!< 持ち上げにかかる時間(SetLiftTime で設定した値)
-    bool  finished_  = false;    //!< 持ち上げモーションが終わったか(未初期化だと即完了扱いになる)
+    float lift_time_  = 1.0f;     //!< 持ち上げにかかる残り時間
+    float lift_total_ = 1.0f;     //!< 持ち上げにかかる時間(SetLiftTime で設定した値)
+    bool  finished_   = false;    //!< 持ち上げモーションが終わったか(未初期化だと即完了扱いになる)
     //--------------------------------------------------------------------
     //! @name Cereal処理
     //--------------------------------------------------------------------

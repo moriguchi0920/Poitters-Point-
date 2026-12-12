@@ -3,6 +3,7 @@
 //! @brief  PoittersPoint_Slime_Explosion
 //---------------------------------------------------------------------------
 #include "PoittersPoint_Slime_Explosion.h"
+#include "Game/Object/PoittersPoint_Camera.h"
 
 #include <System/Scene.h>
 #include <System/Component/ComponentModel.h>
@@ -25,6 +26,9 @@ bool SlimeExplosion::Init()
     // ★ 爆発SEの再生処理
     // DxLib標準関数の場合:
     PlaySoundFile("data/Game/Models/Explosion/SE/Explosion08-2(Short).mp3", DX_PLAYTYPE_BACK);
+
+    // 爆発時にカメラシェイクを開始
+    Camera::Shake(1.28f, 4.0f);
 
     return true;
 }

@@ -35,6 +35,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <cstdlib>
+
 namespace PoittersPoint {
 // namespace PoittersPoint
 
@@ -156,6 +158,59 @@ bool Camera::Init()
     return true;
 }
 
+void Camera::StartShake(float duration, float intensity)
+{
+    if(duration <= 0.0f || intensity <= 0.0f) {
+        return;
+    }
+
+    if(shake_timer_ > 0.0f) {
+        shake_intensity_ = std::max(shake_intensity_, intensity);
+        shake_timer_     = std::max(shake_timer_, duration);
+        shake_duration_  = std::max(shake_duration_, shake_timer_);
+    }
+    else {
+        shake_duration_  = duration;
+        shake_timer_     = duration;
+        shake_intensity_ = intensity;
+    }
+}
+
+void Camera::Shake(float duration, float intensity)
+{
+    if(auto cam = Scene::Object::Get<Camera>()) {
+        cam->StartShake(duration, intensity);
+    }
+}
+
+float3 Camera::CalcShakeOffset(float dt)
+{
+    if(shake_timer_ <= 0.0f || shake_intensity_ <= 0.0f) {
+        shake_timer_ = 0.0f;
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+
+    shake_timer_ = std::max(0.0f, shake_timer_ - dt);
+
+    float ratio = (shake_duration_ > 0.0f) ? (shake_timer_ / shake_duration_) : 0.0f;
+    float amp   = shake_intensity_ * powf(ratio, shake_decay_exponent_);
+
+    auto randSigned = []() -> float { return (static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX)) * 2.0f - 1.0f; };
+
+    float3 fwd   = normalize(GetForward());
+    float  yaw   = yaw_deg_ * DegToRad;
+    float3 right = normalize(float3(cosf(yaw), 0.0f, -sinf(yaw)));
+    float3 up    = normalize(cross(fwd, right));
+
+    float3 offset = right * (randSigned() * amp) + up * (randSigned() * amp) + fwd * (randSigned() * amp * 0.25f);
+
+    if(shake_timer_ <= 0.0f) {
+        shake_intensity_ = 0.0f;
+    }
+
+    return offset;
+}
+
 //! @brief 物理処理後の更新
 //!
 //! Update()の時点ではまだ物理(当たり判定・重力)で位置が動く前なので、
@@ -221,7 +276,11 @@ void Camera::PostPhysics()
     }
 
     // 5. 注視点と距離からカメラ位置を決めてカメラコンポーネントへ設定
-    ApplyToCamera();
+    // ApplyToCamera();
+
+    // 5. シェイクオフセットを計算し、注視点・距離と合わせてカメラコンポーネントへ設定
+    float3 shake_offset = CalcShakeOffset(dt);
+    ApplyToCamera(shake_offset);
 }
 
 //! @brief 現在の生存者の位置を集める
@@ -435,14 +494,28 @@ float Camera::CalcRequiredDistance(const std::vector<float3>& points, const floa
 }
 
 //! @brief 現在の注視点・距離をカメラコンポーネントへ反映
-void Camera::ApplyToCamera()
+//void Camera::ApplyToCamera()
+//{
+//    if(auto c = GetComponent<ComponentCamera>()) {
+//        // カメラ位置 = 注視点 - 前方向 × 距離
+//        // (注視点から、見ている向きと逆方向へ距離ぶん下がった場所)
+//        float3 position = current_target_ - normalize(GetForward()) * current_distance_;
+//        c->SetPerspective(fovy_deg_, aspect_ratio_);    // GUIで画角を変えたときにも反映されるよう毎フレーム設定
+//        c->SetPositionAndTarget(position, current_target_);
+//    }
+//}
+
+void Camera::ApplyToCamera(const float3& shake_offset)
 {
     if(auto c = GetComponent<ComponentCamera>()) {
-        // カメラ位置 = 注視点 - 前方向 × 距離
-        // (注視点から、見ている向きと逆方向へ距離ぶん下がった場所)
-        float3 position = current_target_ - normalize(GetForward()) * current_distance_;
-        c->SetPerspective(fovy_deg_, aspect_ratio_);    // GUIで画角を変えたときにも反映されるよう毎フレーム設定
-        c->SetPositionAndTarget(position, current_target_);
+        float3 base_target   = current_target_;
+        float3 base_position = base_target - normalize(GetForward()) * current_distance_;
+
+        float3 final_position = base_position + shake_offset;
+        float3 final_target   = base_target + shake_offset;
+
+        c->SetPerspective(fovy_deg_, aspect_ratio_);
+        c->SetPositionAndTarget(final_position, final_target);
     }
 }
 
