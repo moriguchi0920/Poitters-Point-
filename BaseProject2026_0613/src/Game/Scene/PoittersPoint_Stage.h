@@ -92,16 +92,32 @@ private:
     //! @brief 勝者の一覧から試合結果を作る
     MatchResult makeResult(MatchResult::Reason reason, const std::vector<PlayerPtr>& winners) const;
 
+    //! @brief 参加したキャラクターの順位に使う記録を、今戦えているキャラクター分更新する
+    void updateResultTracks(const std::vector<PlayerPtr>& standing);
+
     //! @brief 勝敗表示などに使うキャラクターの表示名("1P" / "CPU1" など)
     std::string getCharacterLabel(const PlayerPtr& character) const;
 
     int cpu_count_ = 0;    //!< これまでに生成したCPUの数(名前付け用)
 
+    //! @brief 順位を決めるために、キャラクター1人分を戦っている間ずっと追跡した記録
+    struct ResultTrack
+    {
+        std::string   label_;                               //!< 表示名
+        int           slot_     = -1;                       //!< 参加枠の番号
+        CharacterType type_     = CharacterType::Knight;    //!< キャラクターの種類
+        bool          is_human_ = false;                    //!< 人間が操作していたか
+        float         survive_  = 0.0f;                     //!< 最後に戦えていた時刻(試合開始からの秒)
+        int           hp_       = 0;                        //!< 最後に戦えていた時のHP(HUD と同じ整数)
+    };
+
+    std::vector<ResultTrack> tracks_;    //!< 参加したキャラクターの追跡記録(枠の番号順)
+
     HUD hud_;    //!< 試合中の画面表示(体力の枠・頭上の 1P / CPU 表示・操作の案内)
 
     //---------------------------------------------------------------
     // 試合の進行
-    //  Playing(試合中) → Result(勝敗表示) → Finished(Clear / GameOver シーンへ切り替え済み)
+    //  Playing(試合中) → Result(勝敗表示) → Finished(ゲームセットシーンへ切り替え済み)
     //---------------------------------------------------------------
     enum class GameState
     {
@@ -111,10 +127,9 @@ private:
         Finished,     //!< シーン切り替えを要求済み
     };
     GameState game_state_   = GameState::Playing;
-    bool      is_win_       = false;    //!< 操作プレイヤーが勝者に入っているか(Clear / GameOver の切り替え用。A11 で1つの画面にまとめる)
-    float     result_timer_ = 0.0f;     //!< 結果表示を始めてからの時間(秒)
-    float     countdown_    = 0.0f;     //!< 開始までの残り時間(秒)
-    float     play_time_    = 0.0f;     //!< 試合が始まってからの時間(秒。HUD の「GO!」表示に使う)
+    float     result_timer_ = 0.0f;    //!< 結果表示を始めてからの時間(秒)
+    float     countdown_    = 0.0f;    //!< 開始までの残り時間(秒)
+    float     play_time_    = 0.0f;    //!< 試合が始まってからの時間(秒。HUD の「GO!」表示に使う)
 
     //! @brief キャラクターを動けなくする / 動けるようにする(開始前のカウントダウン用)
     //! @details ステートマシンとステートを止める。カウントダウン中にステートが追加されることもあるため毎フレーム呼ぶ

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!--
+    MSVC のデフォルトは 32bit ツールチェーン (PreferredToolArchitecture=x86 / VCToolArchitecture=Native32Bit)。
+    32bit cl.exe はアドレス空間 2GB 上限のため、このプロジェクトの巨大なプリコンパイルヘッダ
+    (BaseProject.pch 約 860MB) を扱えず
+      「プリコンパイルヘッダの仮想メモリを作成できません」
+      C1026: コンパイラの制限: 内部ヒープの上限に達しました
+    で断続的に失敗していた。x64 ツールチェーンへ切り替えて上限を撤去する。
+  -->
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+
+  <!--
+    cl.exe の同時起動数を 8 に制限する。
+    既定 (MultiprocessorCompilation=true の /MP 無制限) では MSBuild の -m と組み合わせて
+    cl.exe が 29 以上同時起動し、それぞれが 860MB 前後の PCH を確保するため、
+    マシンのコミット上限 (約 100GB) を超えて
+      C3859: PCH の仮想メモリを作成できませんでした
+      C1076: コンパイラの制限: 内部ヒープの上限に達しました
+    が発生した。UseMultiToolTask + EnforceProcessCountAcrossBuilds でプロジェクト横断の
+    同時プロセス数を厳密に上限化する。MSBuild の /p:CL_MPCount= で上書きできる。
+  -->
+  <PropertyGroup Condition="'$(CL_MPCount)' == ''">
+    <CL_MPCount>8</CL_MPCount>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UseMultiToolTask)' == ''">
+    <UseMultiToolTask>true</UseMultiToolTask>
+    <EnforceProcessCountAcrossBuilds>true</EnforceProcessCountAcrossBuilds>
+  </PropertyGroup>
+</Project>

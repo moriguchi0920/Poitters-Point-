@@ -31,8 +31,20 @@ struct MatchResult
         bool          is_human_ = false;                    //!< 人間が操作していたか
     };
 
-    Reason              reason_ = Reason::LastOne;    //!< 決着の理由
-    std::vector<Winner> winners_;                     //!< 勝者。同列1位なら複数人(仕様 Q1)
+    //! @brief 参加したキャラクター1人分の結果(ゲームセット画面のレーン1列ぶん)
+    struct Participant
+    {
+        std::string   label_;                               //!< 表示名("1P" / "CPU1" など)
+        int           slot_     = -1;                       //!< 参加枠の番号(HUD の枠・色)
+        CharacterType type_     = CharacterType::Knight;    //!< キャラクターの種類
+        bool          is_human_ = false;                    //!< 人間が操作していたか
+        int           rank_     = 0;                        //!< 順位(1が1位。同列1位は同じ順位で、その次の順位は人数ぶん飛ぶ)
+        float         survive_  = 0.0f;                     //!< 倒れる(または決着する)まで戦えていた時間(秒)
+    };
+
+    Reason                   reason_ = Reason::LastOne;    //!< 決着の理由
+    std::vector<Winner>      winners_;                     //!< 勝者。同列1位なら複数人(仕様 Q1)
+    std::vector<Participant> participants_;                //!< 参加した全キャラクター(順位順。同列1位は並んで同じ順位)
 
     //! @brief 指定の枠のキャラクターが勝者に入っているか
     bool IsWinner(int slot) const
