@@ -70,6 +70,9 @@ private:
     //! @brief フィールドの各辺に壁を(作り直して)配置する
     void BuildWalls();
 
+    //! @brief ステージ02の空と木の枝(見た目だけ。当たり判定なし)を置く
+    void BuildScenery();
+
     PhysicsHelper::Bounds      bounds_;    //!< ステージモデルの範囲(ワールド)
     std::vector<ObjectWeakPtr> walls_;     //!< 外周の壁
 
@@ -95,7 +98,7 @@ private:
     float wall_bottom_    = -50.0f;    //!< 壁の下端の高さ
     float wall_height_    = 400.0f;    //!< 壁の高さ(下端から)
 
-    bool show_field_line_ = true;    //!< フィールドの境界線を表示するか(調整用)
+    bool show_field_line_ = false;    //!< フィールドの境界線を表示するか(調整用。GUI の「境界線を表示」で切り替える)
 };
 
 }    // namespace PoittersPoint
