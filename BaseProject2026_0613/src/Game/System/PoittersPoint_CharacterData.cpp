@@ -29,6 +29,10 @@ CharacterData MakePlaceholderData(CharacterType type, const char* name)
         { "grab walk",    "data/Game/Models/Player/Anims/GrabWalk.mv1", 1, 1.0f}, // 持って歩き
         {      "jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // ジャンプ
         { "grab jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // 持ってジャンプ
+        // 以下は tools/AnimMaker で作ったアニメーション(ファイルの中のアニメーション番号は 0)
+        {      "down",        "data/Game/Models/Player/Anims/Down.mv1", 0, 1.0f}, // 吹き飛んで仰向けに倒れる
+        {     "getup",       "data/Game/Models/Player/Anims/GetUp.mv1", 0, 1.5f}, // 仰向けから起き上がる
+        {     "dodge",       "data/Game/Models/Player/Anims/Dodge.mv1", 0, 1.0f}, // 飛び込み回避(0.97秒)
     };
     data.local_scale_ = {0.11f, 0.11f, 0.11f};
     return data;

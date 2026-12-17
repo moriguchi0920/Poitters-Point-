@@ -60,6 +60,7 @@ private:
     float  tilt_      = 0.0f;                    //!< 今のモデルの傾き(度。マイナスで前に倒れる)
     bool   finished_  = false;                   //!< 起き上がり終わった
     bool   has_base_  = false;                   //!< 倒す前のモデル行列を覚えたか
+    bool   use_animation_ = false;               //!< dodge アニメーションで飛び込む(無ければ傾けるだけ)
     matrix base_matrix_ = matrix::identity();    //!< 倒す前のモデル行列
 
     float dive_tilt_ = -65.0f;    //!< 飛び込んでいる時の傾き(度)
