@@ -90,6 +90,8 @@ void Player::Update()
 
     time_since_endure_ += GetDeltaTime();
 
+    UpdateInvincible();
+
     // 脱落後は何もしない(倒れた姿勢は ComponentStateDown / ComponentStateDead が保つ)
     if(is_dead_) {
         return;
@@ -175,6 +177,56 @@ void Player::StartDead()
         // ダウンしていない(ステートマシンが無い等)場合は、モデルを倒して演出してから物理ボディを外す
         // (Playerには"dead"アニメーションが無いため SetUseAnimation(false))
         AddComponent<ComponentStateDead>()->SetUseAnimation(false);
+    }
+}
+
+bool Player::IsInvincible() const
+{
+    if(is_dead_) {
+        return false;
+    }
+    if(invincible_time_ > 0.0f) {
+        return true;
+    }
+    // 倒れている間(脱落で倒れている時は除く)
+    if(invincible_while_down_ && GetComponent<ComponentStateDown>()) {
+        auto hp = GetComponent<ComponentHitPoints>();
+        return hp && !hp->IsDead();
+    }
+    return false;
+}
+
+void Player::StartInvincible(float seconds)
+{
+    invincible_time_ = std::max(invincible_time_, seconds);
+    blink_timer_     = 0.0f;
+}
+
+void Player::EndInvincible()
+{
+    invincible_time_ = 0.0f;
+}
+
+void Player::UpdateInvincible()
+{
+    auto model = GetComponent<ComponentModel>();
+
+    if(is_dead_ || invincible_time_ <= 0.0f) {
+        invincible_time_ = 0.0f;
+        if(model) {
+            model->SetStatus(Component::StatusBit::NoDraw, false);
+        }
+        return;
+    }
+
+    invincible_time_ -= GetDeltaTime();
+    blink_timer_     += GetDeltaTime();
+
+    // 0.1秒ごとに消える/出るを繰り返す。最後の 0.4秒は速く点滅して「もうすぐ切れる」を知らせる
+    const float interval = (invincible_time_ < 0.4f) ? 0.05f : 0.1f;
+    const bool  hide     = invincible_time_ > 0.0f && static_cast<int>(blink_timer_ / interval) % 2 == 1;
+    if(model) {
+        model->SetStatus(Component::StatusBit::NoDraw, hide);
     }
 }
 

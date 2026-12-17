@@ -39,8 +39,12 @@ void ComponentStateMachine::Update()
 
     // ダウンが終わったら派生クラスに通常ステートへ戻してもらう
     if(auto down = GetOwner()->GetComponent<ComponentStateDown>()) {
-        if(down->GetIsFinished())
+        if(down->GetIsFinished()) {
+            // 起き上がった直後は少しの間だけ無敵(連続で当てられて起き上がれないのを防ぐ)
+            if(auto character = dynamic_cast<PoittersPoint::Player*>(GetOwner()))
+                character->StartInvincible(PoittersPoint::Player::INVINCIBLE_AFTER_RECOVER);
             OnRecover();
+        }
     }
 
     // 回避のクールダウン(回避している間は減らさない = 回避が終わってから数える)
@@ -160,6 +164,9 @@ ComponentStateThrow* ComponentStateMachine::StartThrow(bool in_air)
         return nullptr;
 
     can_throw_ = false;
+    // 無敵のまま攻撃できないよう、投げたら無敵は終わり
+    if(auto character = dynamic_cast<PoittersPoint::Player*>(GetOwner()))
+        character->EndInvincible();
     auto state = ChangeState<ComponentStateThrow>();
     state->SetInAir(in_air);
     return state;

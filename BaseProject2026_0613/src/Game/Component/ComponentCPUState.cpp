@@ -665,6 +665,11 @@ ObjectWeakPtr ComponentCPUState::ChooseAttackTarget()
 
         float score = -distance * Param().target_near_weight    //
                       + lost_hp_rate * 50.0f * Param().target_weak_weight + (is_player ? Param().target_player_bonus : 0.0f) + RandomRange(0.0f, 15.0f);
+        // 無敵の相手(倒れている・起き上がった直後)は当たらないので後回しにする
+        // (全員が無敵なら一番点数の高い相手を狙う = 無敵が切れるのを待ち構える)
+        if(character->IsInvincible()) {
+            score -= 1000.0f;
+        }
         if(best_score < score) {
             best_score  = score;
             best_target = character;
