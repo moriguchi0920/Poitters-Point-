@@ -1,0 +1,8 @@
+# effekseer-vfx の作業フォルダ。レシピ(vfx/src/VFX_PP_*.py)と使う画像だけをコミットする
+vfx/*
+!vfx/src/
+!vfx/textures/
+vfx/src/*
+!vfx/src/VFX_PP_*.py
+vfx/textures/*
+!vfx/textures/processed/

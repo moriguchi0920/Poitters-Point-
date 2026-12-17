@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include <Game/Component/ComponentStateDodge.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
+#include <Game/System/PoittersPoint_Vfx.h>
 
 #include <algorithm>
 
@@ -44,6 +45,8 @@ void ComponentStateDodge::Update()
         if(mover) {
             mover->Jump(hop_speed_);
         }
+        // 踏み切りの土煙(エフェクトの +Z を飛び込む方向へ)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::DodgeDust, owner->GetTranslate(), PoittersPoint::Vfx::YawFromDirection(direction_));
     }
 
     const float dt  = GetDeltaTime();

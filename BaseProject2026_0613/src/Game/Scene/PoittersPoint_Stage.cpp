@@ -3,6 +3,7 @@
 //! @brief  PoittersPointステージシーン
 //---------------------------------------------------------------------------
 #include "PoittersPoint_Stage.h"
+#include "Game/System/PoittersPoint_Vfx.h"
 #include "PoittersPoint_GameOver.h"
 #include "PoittersPoint_Clear.h"
 #include "Game/Object/PoittersPoint_Player.h"
@@ -63,6 +64,9 @@ bool PoittersPoint_Stage::Init()
     last_result_ = {};
     timer_.SetMaxTime(MATCH_TIME);
     timer_.Init();    // 残り時間を制限時間にする
+
+    // エフェクトを先に読み込んでおく(初めて出た時に一瞬止まらないように)
+    Vfx::Preload();
 
 #if 1
     // 地面(物理の静的メッシュ + 外周の壁)

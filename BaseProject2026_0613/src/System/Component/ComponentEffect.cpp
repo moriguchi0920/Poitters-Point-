@@ -340,6 +340,18 @@ void ComponentEffect::Play(bool loop)
 
     Effekseer_Sync3DSetting();
     effect_play_handle_ = PlayEffekseer3DEffect(effect_handle_);
+    SetColorPlayingEffekseer3DEffect(effect_play_handle_, color_[0], color_[1], color_[2], color_[3]);
+}
+
+void ComponentEffect::SetColor(int r, int g, int b, int a)
+{
+    color_[0] = r;
+    color_[1] = g;
+    color_[2] = b;
+    color_[3] = a;
+    if(effect_play_handle_ != -1) {
+        SetColorPlayingEffekseer3DEffect(effect_play_handle_, r, g, b, a);
+    }
 }
 
 void ComponentEffect::Stop()

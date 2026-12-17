@@ -97,6 +97,10 @@ public:
     //! @param speed 再生スピード
     void SetPlaySpeed(float speed);
 
+    //! @brief 色を掛ける(白で元の色。ループ再生で再生し直しても保たれる)
+    //! @param r,g,b,a 0〜255
+    void SetColor(int r, int g, int b, int a = 255);
+
     //! @brief 再生スピードの取得
     //! @return 再生スピード
     float GetPlaySpeed();
@@ -183,6 +187,9 @@ private:
 
     //! エフェクト再生スピード
     float effect_speed_ = 1.0f;
+
+    // エフェクトに掛ける色(SetColor。0〜255)
+    int color_[4] = {255, 255, 255, 255};
 
     //! 存在するエフェクトコンポーネント
     static int component_effect_count;
