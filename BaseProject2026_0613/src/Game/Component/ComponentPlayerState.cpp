@@ -71,9 +71,17 @@ void ComponentPlayerState::Update()
             return;
     }
 
-    // Qキー：必殺技(ゲージが満タンの時)。必殺技の中身はまだ無いので、今は何も起きない(ToDo B2)
+    // Qキー：必殺技(ゲージが満タンの時)。発動できるかは CanStartSpecial で判定する
+    // (技のコンポーネント ComponentSpecial がまだ付いていないので、今は何も起きない。ToDo B2)
     if(Input::IsKeyDown(KEY_INPUT_Q)) {
-        StartSpecial();
+        if(StartSpecial())
+            return;
+    }
+
+    // 必殺技のモーションが終わったら歩きステートに戻る
+    if(FinishSpecial()) {
+        ReturnToWalk();
+        return;
     }
 
     // 持ち上げモーションが終了したら歩きステートに戻る

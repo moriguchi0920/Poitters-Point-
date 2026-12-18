@@ -13,6 +13,7 @@
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentMagicPoint.h>
+#include <Game/Component/ComponentSpecial.h>
 #include <Game/Object/PoittersPoint_Player.h>
 
 void ComponentStateMachine::Init()
@@ -182,7 +183,7 @@ bool ComponentStateMachine::IsBusy() const
 
     auto owner = GetOwner();
     return owner->GetComponent<ComponentStateGrab>() || owner->GetComponent<ComponentStateThrow>() || owner->GetComponent<ComponentStatePlayerJump>() ||
-           owner->GetComponent<ComponentStateDodge>() || owner->GetComponent<ComponentStateDown>();
+           owner->GetComponent<ComponentStateDodge>() || owner->GetComponent<ComponentStateDown>() || IsSpecialPerforming();
 }
 
 //============================================================================
@@ -249,15 +250,79 @@ bool ComponentStateMachine::IsSpecialReady() const
     return gauge && gauge->IsFull() && !IsEliminated();
 }
 
-bool ComponentStateMachine::StartSpecial()
+ComponentSpecial* ComponentStateMachine::GetSpecial() const
 {
-    if(!IsSpecialReady() || IsDown())
+    return GetOwner()->GetComponent<ComponentSpecial>().get();
+}
+
+bool ComponentStateMachine::CanStartSpecial() const
+{
+    if(!IsSpecialReady() || IsDown() || IsSpecialPerforming())
         return false;
 
-    // @todo 必殺技の中身(ToDo B2)。キャラクターの種類(CharacterData::special_)ごとに技を出し、
-    //       発動したらゲージを 0 に戻す: GetOwner()->GetComponent<ComponentMagicPoint>()->UseMP(SpecialGauge::MAX);
-    //       今は中身が無いので発動せず、ゲージも減らさない
-    return false;
+    // 技のコンポーネントが付いていなければ使えない(技の中身は ToDo B2)
+    auto special = GetSpecial();
+    if(!special || !special->GetStatus(StatusBit::Enable))
+        return false;
+
+    // 持ち上げ・投げ・ジャンプ・回避のモーション中は使えない
+    auto owner = GetOwner();
+    if(owner->GetComponent<ComponentStateGrab>() || owner->GetComponent<ComponentStateThrow>() || owner->GetComponent<ComponentStatePlayerJump>() ||
+       owner->GetComponent<ComponentStateDodge>())
+        return false;
+
+    // 物を持っている時は、持ったまま使える技だけ
+    if(IsHolding() && !special->CanUseWhileHolding())
+        return false;
+
+    return special->CanActivate();
+}
+
+bool ComponentStateMachine::StartSpecial()
+{
+    if(!CanStartSpecial())
+        return false;
+
+    if(!GetSpecial()->Activate())
+        return false;
+
+    // 発動したらゲージを 0 に戻す
+    if(auto gauge = GetOwner()->GetComponent<ComponentMagicPoint>())
+        gauge->UseMP(gauge->GetMaxMagicPoints());
+
+    grab_candidate_.reset();
+    special_started_ = true;
+    return true;
+}
+
+bool ComponentStateMachine::IsSpecialPerforming() const
+{
+    auto special = GetSpecial();
+    return special && special->IsPerforming();
+}
+
+bool ComponentStateMachine::FinishSpecial()
+{
+    if(!special_started_ || IsSpecialPerforming())
+        return false;
+
+    special_started_ = false;
+    return true;
+}
+
+bool ComponentStateMachine::IsTargetInSpecialRange(const ObjectPtr& target) const
+{
+    auto special = GetSpecial();
+    return special && special->IsTargetInRange(target);
+}
+
+void ComponentStateMachine::CancelSpecial()
+{
+    if(auto special = GetSpecial()) {
+        if(special->IsPerforming())
+            special->Cancel();
+    }
+    special_started_ = false;
 }
 
 void ComponentStateMachine::DropHolding()
@@ -291,6 +356,7 @@ std::string_view ComponentStateMachine::GetHandBoneName() const
 //============================================================================
 void ComponentStateMachine::KnockDown(const float3& velocity)
 {
+    CancelSpecial();
     DropHolding();
     grab_candidate_.reset();
 
@@ -305,6 +371,7 @@ void ComponentStateMachine::KnockDown(const float3& velocity)
 
 void ComponentStateMachine::OnGrabbed()
 {
+    CancelSpecial();
     DropHolding();
     grab_candidate_.reset();
 
