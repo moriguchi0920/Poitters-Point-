@@ -61,7 +61,7 @@ constexpr float FLASH_TIME   = 0.4f;     //!< 被弾した時に枠が赤く光�
 constexpr float TRAIL_WAIT   = 0.4f;     //!< 遅れて減る体力バー・ハートが減り始めるまでの時間(秒)
 
 constexpr float KEY_PRESS_CYCLE    = 0.6f;     //!< キーの「押す → 戻す」1回の時間(秒)
-constexpr float CONTROLS_SHOW_TIME = 15.0f;    //!< 画面左上の操作方法を出しておく時間(秒)
+constexpr float CONTROLS_SHOW_TIME = 30.0f;    //!< 画面左上の操作方法を出しておく時間(秒)
 constexpr float CONTROLS_FADE_TIME = 1.0f;     //!< 操作方法が消えるまでの時間(秒)
 
 constexpr float READY_POP_TIME    = 0.25f;    //!< 投げられるようになった時に [E] を大きく出す時間(秒)
