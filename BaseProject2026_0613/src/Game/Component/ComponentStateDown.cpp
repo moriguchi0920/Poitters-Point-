@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include <Game/Component/ComponentStateDown.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
+#include <Game/System/PoittersPoint_Vfx.h>
 
 void ComponentStateDown::Init()
 {
@@ -41,8 +42,14 @@ void ComponentStateDown::Update()
         air_time_           += dt;
         const bool grounded  = mover ? mover->IsGrounded() : true;
         // 吹き飛んだ直後の接地判定は無視する
-        if((grounded && air_time_ > 0.15f) || air_time_ > max_air_time_)
+        if((grounded && air_time_ > 0.15f) || air_time_ > max_air_time_) {
+            // 地面に落ちた瞬間に土煙
+            if(!landed_ && grounded) {
+                PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::LandDust, owner->GetTranslate());
+            }
+            landed_      = true;
             lying_time_ += dt;
+        }
 
         if(lying_time_ >= down_time_ && !is_eliminated_)
             target_tilt = 0.0f;    // 起き上がる(脱落したら起き上がらない)
@@ -56,8 +63,11 @@ void ComponentStateDown::Update()
         tilt_ = std::max(tilt_ - step, target_tilt);
     ApplyTilt(tilt_);
 
-    if(target_tilt <= 0.0f && tilt_ <= 0.0f)
+    if(target_tilt <= 0.0f && tilt_ <= 0.0f && !finished_) {
         finished_ = true;
+        // 起き上がった(この後しばらく無敵)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::Recover, owner->GetTranslate());
+    }
 }
 
 void ComponentStateDown::Exit()
@@ -76,6 +86,7 @@ void ComponentStateDown::Exit()
 void ComponentStateDown::Restart()
 {
     finished_   = false;
+    landed_     = false;
     air_time_   = 0.0f;
     lying_time_ = 0.0f;
 }

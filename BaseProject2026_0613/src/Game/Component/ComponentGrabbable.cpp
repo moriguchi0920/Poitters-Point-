@@ -8,6 +8,8 @@
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentDropShadow.h>
 #include <Game/System/PoittersPoint_Hit.h>
+#include <Game/System/PoittersPoint_Vfx.h>
+#include <Game/Object/PoittersPoint_Camera.h>
 #include <System/Component/ComponentAttachModel.h>    // 掴み中の追従（手の位置）取得用
 #include <System/Component/ComponentHitInfo.h>
 #include <System/Physics/RigidBody.h>
@@ -204,7 +206,16 @@ void ComponentGrabbable::HitTarget(Object* target)
     float3 knock = dir * knockback_power_ + float3(0.0f, knockback_up_, 0.0f);
 
     // ダメージと吹き飛び(キャラクターならパッシブ・必殺ゲージも)は共通の処理に任せる
-    PoittersPoint::ApplyHit(*target, damage_, knock, thrower_.lock().get());
+    if(!PoittersPoint::ApplyHit(*target, damage_, knock, thrower_.lock().get()))
+        return;
+
+    // 当たった場所(投げ物と相手の間、相手の胸の高さ)にエフェクト。重い物(丸太など)は大きく、画面も揺らす
+    const bool   heavy = damage_ >= HEAVY_HIT_DAMAGE;
+    float3       point = (GetOwner()->GetTranslate() + target->GetTranslate()) * 0.5f;
+    point.y            = target->GetTranslate().y + 12.0f;
+    PoittersPoint::Vfx::Play(heavy ? PoittersPoint::Vfx::Id::HitLog : PoittersPoint::Vfx::Id::HitRock, point,
+                             PoittersPoint::Vfx::YawFromDirection(dir));
+    PoittersPoint::Camera::Shake(heavy ? 0.3f : 0.15f, heavy ? 3.0f : 1.5f);
 }
 
 bool ComponentGrabbable::IsAlreadyHit(const Object* target) const
