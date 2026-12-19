@@ -20,19 +20,20 @@ CharacterData MakePlaceholderData(CharacterType type, const char* name)
     data.name_       = name;
     data.model_path_ = "data/Game/Models/Player/Player.mv1";
     data.anims_      = {
-        {      "idle",        "data/Game/Models/Player/Anims/Idle.mv1", 1, 1.0f}, // 待機
-        {      "walk",        "data/Game/Models/Player/Anims/Walk.mv1", 1, 1.0f}, // 歩き
-        {     "throw",  "data/Game/Models/Player/Anims/HandsThrow.mv1", 1, 1.0f}, // 投げ
-        {"throw_fast",   "data/Game/Models/Player/Anims/ThrowFast.mv1", 1, 1.5f}, // 空中投げ(上半身)
-        {   "lift up", "data/Game/Models/Player/Anims/HandsLiftup.mv1", 1, 1.0f}, // 持ち上げ
-        { "grab idle",    "data/Game/Models/Player/Anims/GrabIdle.mv1", 1, 1.0f}, // 持って待機
-        { "grab walk",    "data/Game/Models/Player/Anims/GrabWalk.mv1", 1, 1.0f}, // 持って歩き
-        {      "jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // ジャンプ
-        { "grab jump", "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // 持ってジャンプ
+        {         "idle",         "data/Game/Models/Player/Anims/Idle.mv1", 1, 1.0f}, // 待機
+        {         "walk",         "data/Game/Models/Player/Anims/Walk.mv1", 1, 1.0f}, // 歩き
+        {        "throw",   "data/Game/Models/Player/Anims/HandsThrow.mv1", 1, 1.0f}, // 投げ
+        {   "throw_fast",    "data/Game/Models/Player/Anims/ThrowFast.mv1", 1, 1.5f}, // 空中投げ(上半身)
+        {      "lift up",  "data/Game/Models/Player/Anims/HandsLiftup.mv1", 1, 1.0f}, // 持ち上げ
+        {    "grab idle",     "data/Game/Models/Player/Anims/GrabIdle.mv1", 1, 1.0f}, // 持って待機
+        {    "grab walk",     "data/Game/Models/Player/Anims/GrabWalk.mv1", 1, 1.0f}, // 持って歩き
+        {         "jump",  "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // ジャンプ
+        {    "grab jump",  "data/Game/Models/Player/Anims/Player_Jump.mv1", 1, 1.0f}, // 持ってジャンプ
         // 以下は tools/AnimMaker で作ったアニメーション(ファイルの中のアニメーション番号は 0)
-        {      "down",        "data/Game/Models/Player/Anims/Down.mv1", 0, 1.0f}, // 吹き飛んで仰向けに倒れる
-        {     "getup",       "data/Game/Models/Player/Anims/GetUp.mv1", 0, 1.5f}, // 仰向けから起き上がる
-        {     "dodge",       "data/Game/Models/Player/Anims/Dodge.mv1", 0, 1.0f}, // 飛び込み回避(0.97秒)
+        {         "down",         "data/Game/Models/Player/Anims/Down.mv1", 0, 1.0f}, // 吹き飛んで仰向けに倒れる
+        {        "getup",        "data/Game/Models/Player/Anims/GetUp.mv1", 0, 1.5f}, // 仰向けから起き上がる
+        {        "dodge",        "data/Game/Models/Player/Anims/Dodge.mv1", 0, 1.0f}, // 飛び込み回避(0.97秒)
+        {"special_slash", "data/Game/Models/Player/Anims/SpecialSlash.mv1", 0, 1.0f}, // 必殺技「円形の斬撃」(1.6秒。ComponentSpecialCircleSlash)
     };
     data.local_scale_ = {0.11f, 0.11f, 0.11f};
     return data;
@@ -134,6 +135,22 @@ const CharacterData& GetCharacterData(CharacterType type)
         index = static_cast<size_t>(CharacterType::Knight);
     }
     return table[index];
+}
+
+const char* GetSpecialName(SpecialType type)
+{
+    switch(type) {
+    case SpecialType::Tornado:
+        return u8"竜巻";
+    case SpecialType::SlowField:
+        return u8"減速の波動";
+    case SpecialType::CircleSlash:
+        return u8"円形の斬撃";
+    case SpecialType::PoisonArea:
+        return u8"毒の霧";
+    default:
+        return u8"なし";
+    }
 }
 
 }    // namespace PoittersPoint

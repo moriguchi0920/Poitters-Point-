@@ -72,7 +72,7 @@ void ComponentPlayerState::Update()
     }
 
     // Qキー：必殺技(ゲージが満タンの時)。発動できるかは CanStartSpecial で判定する
-    // (技のコンポーネント ComponentSpecial がまだ付いていないので、今は何も起きない。ToDo B2)
+    // (技をまだ作っていないキャラクターは ComponentSpecial が付いていないので、何も起きない。ToDo B2)
     if(Input::IsKeyDown(KEY_INPUT_Q)) {
         if(StartSpecial())
             return;

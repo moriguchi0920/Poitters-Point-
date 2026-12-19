@@ -27,6 +27,8 @@
 #include <Game/Component/ComponentCPUState.h>
 
 #include <Game/Component/ComponentStateMachine.h>
+#include <Game/Component/ComponentCharacterPhysics.h>
+#include <TsubuNova/TsubuFx.h>
 #include <Game/Component/ComponentGrabbable.h>
 #include <Game/Component/ComponentHitPoints.h>
 #include <Game/Component/ComponentMagicPoint.h>
@@ -67,6 +69,7 @@ bool PoittersPoint_Stage::Init()
 
     // エフェクトを先に読み込んでおく(初めて出た時に一瞬止まらないように)
     Vfx::Preload();
+    TsubuFx::Preload();    // TsubuNova のエフェクト(必殺技)。最初に出した時に止まらないように
 
 #if 1
     // 地面(物理の静的メッシュ + 外周の壁)
@@ -501,9 +504,14 @@ void PoittersPoint_Stage::addSpecialGaugeOverTime(float delta_time)
 }
 
 //! @brief キャラクターを動けなくする / 動けるようにする
+//! @details ステートマシン・ステートを止めるのに加えて、物理でも移動を受け付けないようにする
+//!          (ステートが作り直された直後など、止める前の1フレームでも歩けないように)
 void PoittersPoint_Stage::setCharactersLocked(bool locked)
 {
     for(auto& character : Scene::Object::GetArray<Player>()) {
+        if(auto mover = character->GetComponent<ComponentCharacterPhysics>()) {
+            mover->SetControlEnabled(!locked);
+        }
         for(auto& machine : character->GetComponents<ComponentStateMachine>()) {
             machine->SetStatus(Component::StatusBit::Enable, !locked);
         }

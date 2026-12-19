@@ -350,10 +350,80 @@ def dodge_keys():
     return [(0, idle(), "out"), (3, k1, "inout"), (8, k2, "out"), (11, k3, "in"), (20, k4, "inout"), (25, k5, "out"), (29, idle(), "inout")]
 
 
+def special_slash_keys():
+    """騎士の必殺技「円形の斬撃」。体全体の回転(ComponentSpecialCircleSlash がモデルを Y 軸で回す)と合わせて使う
+    溜め 0.6 秒(18 フレーム) → 回転斬り 0.5 秒で 2 回転(15 フレーム) → 戻り 0.5 秒(15 フレーム)
+    回転の間は右腕を真横へ伸ばしたまま(剣が水平に円を描く)
+    剣は右手の骨の X(握りこぶしの親指側)に出る。腕・手を先に曲げ、そのあと胴体をひねる(ひねりで腕ごと回る)"""
+
+    def crouch(p, knee, lean_deg, stance=12):
+        p.rot("LeftUpLeg", (0, 0, 1), stance).rot("RightUpLeg", (0, 0, 1), -stance)
+        p.both("UpLeg", knee).both("Leg", -knee * 1.45)
+        lean(p, lean_deg)
+
+    # 6: 構え始め。右手を胸の前へ引き寄せ、剣を立てる。少し沈む
+    k1 = Pose()
+    k1.rot("RightArm", (0, 0, 1), 35).rot("RightArm", (1, 0, 0), 30).rot("RightForeArm", (1, 0, 0), 55)
+    k1.rot("RightHand", (0, 1, 0), 150)
+    k1.rot("LeftArm", (0, 0, 1), 25).rot("LeftArm", (1, 0, 0), 25)
+    crouch(k1, 25, -8, 8)
+    k1.rot("Spine", (0, 1, 0), -20)
+    k1.place(0, 0).ground(FEET)
+
+    # 16: 溜め切り。深く沈み、胴体を大きく左へひねる。剣は肩の上で立てて光を集める。左手は前へ突き出して狙う
+    k2 = Pose()
+    k2.rot("RightArm", (0, 0, 1), 48).rot("RightArm", (1, 0, 0), 22).rot("RightForeArm", (1, 0, 0), 70)
+    k2.rot("RightHand", (0, 1, 0), 165).rot("RightHand", (1, 0, 0), -20)
+    k2.rot("LeftArm", (0, 0, 1), 70).rot("LeftArm", (1, 0, 0), 35).rot("LeftForeArm", (0, 0, 1), 15)
+    crouch(k2, 55, -20, 16)
+    k2.rot("Spine", (0, 1, 0), -48).rot("Head", (0, 1, 0), 30)
+    k2.place(0, 0).ground(FEET)
+
+    # 18: 力をためて震える(わずかに深く)
+    k3 = Pose()
+    k3.rot("RightArm", (0, 0, 1), 50).rot("RightArm", (1, 0, 0), 20).rot("RightForeArm", (1, 0, 0), 72)
+    k3.rot("RightHand", (0, 1, 0), 168).rot("RightHand", (1, 0, 0), -22)
+    k3.rot("LeftArm", (0, 0, 1), 72).rot("LeftArm", (1, 0, 0), 35).rot("LeftForeArm", (0, 0, 1), 15)
+    crouch(k3, 60, -22, 17)
+    k3.rot("Spine", (0, 1, 0), -52).rot("Head", (0, 1, 0), 32)
+    k3.place(0, 0).ground(FEET)
+
+    # 20: 抜き放つ。右腕を真横へ伸ばし、剣は外へ水平に。胴体のひねりがほどける
+    k4 = Pose()
+    k4.rot("RightArm", (0, 0, 1), -88).rot("RightArm", (1, 0, 0), 8)
+    k4.rot("RightHand", (0, 1, 0), 80)
+    k4.rot("LeftArm", (0, 0, 1), 55).rot("LeftArm", (1, 0, 0), -10).rot("LeftForeArm", (1, 0, 0), 40)
+    crouch(k4, 45, -14, 16)
+    k4.rot("Spine", (0, 1, 0), 18)
+    k4.place(0, 0).ground(FEET)
+
+    # 31: 回り切り。腕は伸ばしたまま、胴体はさらに先へ
+    k5 = Pose()
+    k5.rot("RightArm", (0, 0, 1), -84).rot("RightArm", (1, 0, 0), 2)
+    k5.rot("RightHand", (0, 1, 0), 70)
+    k5.rot("LeftArm", (0, 0, 1), 50).rot("LeftArm", (1, 0, 0), -15).rot("LeftForeArm", (1, 0, 0), 45)
+    crouch(k5, 42, -12, 16)
+    k5.rot("Spine", (0, 1, 0), 30)
+    k5.place(0, 0).ground(FEET)
+
+    # 37: 決め。少し起き、剣を斜め下へ払って止める
+    k6 = Pose()
+    k6.rot("RightArm", (0, 0, 1), -55).rot("RightArm", (1, 0, 0), 15)
+    k6.rot("RightHand", (0, 1, 0), 40).rot("RightHand", (0, 0, 1), 35)
+    k6.rot("LeftArm", (0, 0, 1), 30)
+    crouch(k6, 25, -6, 12)
+    k6.rot("Spine", (0, 1, 0), 12)
+    k6.place(0, 0).ground(FEET)
+
+    return [(0, idle(), "inout"), (6, k1, "out"), (16, k2, "inout"), (18, k3, "in"), (20, k4, "out"),
+            (31, k5, "linear"), (37, k6, "inout"), (48, idle(), "inout")]
+
+
 ANIMS = {
     "Down": down_keys,      # 吹き飛んで仰向けに倒れる(最後のポーズのまま止まる)
     "GetUp": getup_keys,    # 仰向けから起き上がる
     "Dodge": dodge_keys,    # 頭から飛び込んで、伏せて、起き上がる(回避の 0.97 秒に合わせて 29 フレーム)
+    "SpecialSlash": special_slash_keys,    # 騎士の必殺技「円形の斬撃」(1.6 秒 = 48 フレーム。溜め 18・回転 15・戻り 15)
 }
 
 

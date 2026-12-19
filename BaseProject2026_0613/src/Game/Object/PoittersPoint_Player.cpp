@@ -8,6 +8,7 @@
 #include "Game/Component/ComponentGrabbable.h"
 #include "Game/Component/ComponentHitPoints.h"
 #include "Game/Component/ComponentMagicPoint.h"
+#include "Game/Component/ComponentSpecialFactory.h"
 #include "Game/Component/ComponentCharacterPhysics.h"
 #include "Game/Component/ComponentStateGrab.h"
 #include "Game/Component/ComponentStateThrow.h"
@@ -80,6 +81,10 @@ bool Player::Init()
     auto gauge = AddComponent<ComponentMagicPoint>();
     gauge->SetMaxAndCurrentMP(SpecialGauge::MAX, 0.0f);
     gauge->SetGainRatio(data_.gauge_gain_ratio_);
+
+    // 必殺技(最初はキャラクターのデータの技。キャラセレクトで選んだ技に SetSpecialType で変えられる)
+    // まだ作っていない技は何も付かず、ゲージが溜まっても何も起きない(ToDo B2 で1種ずつ足す)
+    SetSpecialType(data_.special_);
 
     // ステートマシン(プレイヤー入力/CPU)は生成側のStageで付与する
     return true;
@@ -193,12 +198,22 @@ bool Player::IsInvincible() const
     if(invincible_time_ > 0.0f) {
         return true;
     }
+    // 必殺技の最中(仕様)
+    if(auto special = GetComponent<ComponentSpecial>(); special && special->IsInvincible()) {
+        return true;
+    }
     // 倒れている間(脱落で倒れている時は除く)
     if(invincible_while_down_ && GetComponent<ComponentStateDown>()) {
         auto hp = GetComponent<ComponentHitPoints>();
         return hp && !hp->IsDead();
     }
     return false;
+}
+
+void Player::SetSpecialType(SpecialType type)
+{
+    special_type_ = type;
+    AttachSpecial(*this, type);
 }
 
 void Player::StartInvincible(float seconds)

@@ -1,0 +1,985 @@
+#pragma once
+
+// No engine or C++ standard library dependency in the WebAssembly build.
+#if defined(__wasm__)
+extern "C" float tsubunovaSin(float);
+extern "C" float tsubunovaCos(float);
+#else
+    #include <cmath>
+#endif
+
+namespace TsubuNova {
+constexpr int   MaxLayers    = 24;
+constexpr int   MaxParticles = 8192;
+constexpr int   TrailSteps   = 8;
+constexpr float Tau          = 6.28318530718f;
+
+inline float Sin(float X)
+{
+#if defined(__wasm__)
+    return tsubunovaSin(X);
+#else
+    return std::sin(X);
+#endif
+}
+inline float Cos(float X)
+{
+#if defined(__wasm__)
+    return tsubunovaCos(X);
+#else
+    return std::cos(X);
+#endif
+}
+inline float Root(float X)
+{
+#if defined(__wasm__)
+    return __builtin_sqrtf(X);
+#else
+    return std::sqrt(X);
+#endif
+}
+inline float Clamp01(float X)
+{
+    return X < 0 ? 0 : (X > 1 ? 1 : X);
+}
+inline float Fract(float X)
+{
+    return X - static_cast<int>(X);
+}
+inline float Fade(float X)
+{
+    X = Clamp01(X);
+    return X * X * (3.f - 2.f * X);
+}
+inline float Random(unsigned X)
+{
+    X ^= X >> 16;
+    X *= 0x7feb352du;
+    X ^= X >> 15;
+    X *= 0x846ca68bu;
+    X ^= X >> 16;
+    return float(X >> 8) * (1.f / 16777216.f);
+}
+struct Vec
+{
+    float X, Y, Z;
+    Vec   operator+(Vec B) const { return {X + B.X, Y + B.Y, Z + B.Z}; }
+    Vec   operator-(Vec B) const { return {X - B.X, Y - B.Y, Z - B.Z}; }
+    Vec   operator*(float K) const { return {X * K, Y * K, Z * K}; }
+    float Dot(Vec B) const { return X * B.X + Y * B.Y + Z * B.Z; }
+};
+enum class Motion : int
+{
+    Vortex,
+    Orbit,
+    Burst,
+    Fountain,
+    Rain,
+    Drift,
+    Infall,
+    Horizon,
+    Wave,
+    Nova,
+    Fireball,
+    Ground,
+    Ice,
+    Bolt,
+    Arc,
+    Surge,
+    Shader,
+    Rock,
+    Volume,
+    Debris
+};
+enum class Shape : int
+{
+    Spark,
+    Star,
+    Mist,
+    Shard,
+    Dust,
+    Petal
+};
+struct Key
+{
+    int   Channel;
+    float At, Value;
+    int   Smooth;
+};
+struct LightRig
+{
+    float X, Y, Z, Key, Fill, Rim, Power, Px, Py, Pz, Reach, Pulse;
+};
+struct ForceField
+{
+    float        WindX, WindY, WindZ, Drag, Pull, Spin, Gust, Range, X, Y, Z, FloorZ, Sphere, Bounce, Friction, Ground;
+    const float* Surface     = nullptr;
+    int          SurfaceSize = 0;
+};
+struct Travel
+{
+    bool  Active;
+    Vec   From, To;
+    float Lift;
+    bool  AimedArc = false;
+};
+struct Layer
+{
+    Motion               Path;
+    Shape                Sprite;
+    int                  Count;
+    Vec                  Start, End;
+    float                Size, Glow, Life, Radius, Height, Turns, Spread, Trail, Gravity, Offset, Delay;
+    float                Linger = 0.f, Detail = 0.f, Obstacle = 0.f;
+    float                Depth    = 1.f;
+    int                  Profile  = 0;    // 0 shell, 1 petals, 2 plane
+    const Key*           Keys     = nullptr;
+    int                  KeyCount = 0;
+    ForceField           Forces{};
+    LightRig             Lights{};
+    float                Scale = 1.f, Thermal = 1.f;
+    const float*         MeshPoints  = nullptr;
+    const int*           MeshIndices = nullptr;
+    int                  MeshSize = 0, MeshFaces = 0;
+    const unsigned char* Texture = nullptr;
+    Travel               Route{};
+    // BEGIN GENERATED ANIMATION
+    // Normalized layer clock. End keys hold; a key's easing controls its
+    // outgoing segment. Playback time is warped without changing the seed.
+    float Curve(int channel, float t, float fallback) const
+    {
+        int previous = -1;
+        for(int i = 0; i < KeyCount; i++) {
+            Key point = Keys[i];
+            if(point.Channel != channel)
+                continue;
+            if(point.At > t) {
+                if(previous < 0)
+                    return point.Value;
+                Key   a = Keys[previous];
+                float f = (t - a.At) / (point.At - a.At);
+                if(a.Smooth != 0)
+                    f = f * f * (3.0f - 2.0f * f);
+                return a.Value + (point.Value - a.Value) * f;
+            }
+            previous = i;
+        }
+        return previous < 0 ? fallback : Keys[previous].Value;
+    }
+    // Travel moves the whole emitter. Keep it on the unwarped event clock
+    // so a progress curve on a spark cannot move the point of contact.
+    Vec Translation(float time) const
+    {
+        float u  = (time - Delay) / Life;
+        u        = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
+        Vec p    = Route.From * (1.0f - u) + Route.To * u;
+        p.Z     += 4.0f * Route.Lift * u * (1.0f - u);
+        return p;
+    }
+    Layer Animated(float& time) const
+    {
+        Layer l = *this;
+        if(KeyCount == 0 || time < Delay)
+            return l;
+        float t     = (time - Delay) / Life;
+        int   path  = static_cast<int>(Path);
+        int   cycle = (path <= 5 && path != 2) ? (int)t : 0;
+        t           = t - cycle;
+        if(t > 1.0f)
+            t = 1.0f;
+        float progress = Curve(3, t, -1.0f);
+        if(progress >= 0.0f && time < Delay + (cycle + 1) * Life)
+            time = Delay + (cycle + progress) * Life;
+        l.Glow *= Curve(0, t, 1.0f);
+        if(path == 17 && l.Glow == 0.0f)
+            l.Glow = 0.000001f;
+        l.Scale = Curve(1, t, 1.0f);
+        if(path == 7 || path == 8 || path == 11 || path == 16)
+            l.Radius *= l.Scale;
+        else if(path != 18)
+            l.Size *= l.Scale;
+        float mix = Curve(2, t, -1.0f);
+        if(mix >= 0.0f)
+            l.Start = l.End = Start * (1.0f - mix) + End * mix;
+        l.Thermal = Curve(4, t, 1.0f);
+        return l;
+    }
+    // END GENERATED ANIMATION
+};
+// Local centimetres, with Z pointing up. Never mutate the shared library.
+// A targeted Cast starts at the instance origin. Its impact and the focus
+// of any other effect follow the target even when the radius changes.
+struct Placement
+{
+    float Radius;
+    Vec   Offset, Launch{}, Side{};
+    bool  Aim;
+    Placement(float Scale, float Focus, bool Cast, bool Targeted, Vec Target)
+        : Radius(Scale)
+        , Aim(Cast && Targeted)
+    {
+        Offset = Targeted ? Target - Vec{0, 0, Focus * Scale} : Vec{0, 0, Focus * (1.f - Scale)};
+        if(Aim) {
+            Launch        = Target * (-1.f / Scale);
+            const float D = Root(Target.X * Target.X + Target.Y * Target.Y);
+            Side          = D > .001f ? Vec{-Target.Y / D, Target.X / D, 0} : Vec{0, 1, 0};
+        }
+    }
+    Vec   Point(Vec P) const { return P * Radius + Offset; }
+    Layer Bind(Layer L, int Index) const
+    {
+        if(!Aim || Index >= 5)
+            return L;
+        if(Index < 3) {
+            L.Route.From = Launch;
+            L.Route.To   = Index < 2 ? Launch : Vec{};
+        }
+        else {
+            // Trail samples each have their own age. Bend the centreline
+            // before building camera-facing edges to keep their width.
+            L.Route = {false, Launch, Side, 0.f, true};
+        }
+        return L;
+    }
+};
+struct View
+{
+    Vec Right, Up;
+};
+constexpr Vec DiskAxis{-.2471f, -.1224f, .9612f};
+inline float  DiskSlope(View camera)
+{
+    float x = camera.Right.Dot(DiskAxis), y = camera.Up.Dot(DiskAxis);
+    return Root(Clamp01(1.f - x * x - y * y));
+}
+struct Vertex
+{
+    Vec   Position;
+    float U, V;
+    Vec   Color;
+    float Energy, Style;
+};
+// BEGIN GENERATED SURFACES
+// Two hemispheres use the same disc chart. The petals profile folds each
+// chart from its root, so a single azimuth can have several depths. There
+// is no camera input. Closing the seam at angle zero keeps the edges exact.
+constexpr int SurfaceSectors = 96;
+constexpr int SurfaceRings   = 12;
+constexpr int SurfaceQuads   = 2 * SurfaceSectors * SurfaceRings;
+
+// Vertex colours carry the premultiplied drawing so one small RGB grid
+// works in every player without extra samplers, file IO or image codecs.
+constexpr int TextureSteps = 64;
+constexpr int TextureQuads = TextureSteps * TextureSteps;
+
+inline Vertex TexturePoint(Vec                  center,
+                           Vec                  axisX,
+                           Vec                  axisY,
+                           Vec                  axisZ,
+                           Vec                  tint,
+                           float                energy,
+                           float                style,
+                           int                  profile,
+                           float                depth,
+                           float                phase,
+                           const unsigned char* pixels,
+                           float                side,
+                           int                  column,
+                           int                  row)
+{
+    float u = 2.0f * column / TextureSteps - 1.0f, v = 1.0f - 2.0f * row / TextureSteps;
+    int   p   = (row * (TextureSteps + 1) + column) * 3;
+    Vec   rgb = Vec{tint.X * pixels[p], tint.Y * pixels[p + 1], tint.Z * pixels[p + 2]};
+    float x = u, y = v, h = 0.0f;
+    if(profile != 2) {
+        // Map the square to two hemispheres with a shared equator.
+        x *= Root(1.0f - 0.5f * v * v);
+        y *= Root(1.0f - 0.5f * u * u);
+        h  = depth * side * Root((1.0f - u * u) * (1.0f - v * v));
+        if(profile == 1)
+            h *= 0.65f + 0.35f * Cos(7.0f * x + phase) * Sin(6.0f * y + phase);
+    }
+    Vec position = center + axisX * x + axisY * y + axisZ * h;
+    return Vertex{position, u, v, rgb, energy, style};
+}
+template <class Sink>
+inline void TextureMesh(Vec                  center,
+                        Vec                  axisX,
+                        Vec                  axisY,
+                        Vec                  axisZ,
+                        Vec                  tint,
+                        float                energy,
+                        float                style,
+                        int                  profile,
+                        float                depth,
+                        float                phase,
+                        float                spin,
+                        const unsigned char* pixels,
+                        Sink&                Emit)
+{
+    Vec hor = axisX * Cos(spin) + axisY * Sin(spin), ver = axisY * Cos(spin) - axisX * Sin(spin);
+    tint = tint * (1.0f / 255.0f);
+    if(profile != 2)
+        energy *= 0.5f;
+    for(int side = profile == 2 ? 1 : -1; side <= 1; side += 2) {
+        for(int row = 0; row < TextureSteps; row++) {
+            Vertex a = TexturePoint(center, hor, ver, axisZ, tint, energy, style, profile, depth, phase, pixels, side, 0, row + 1);
+            Vertex d = TexturePoint(center, hor, ver, axisZ, tint, energy, style, profile, depth, phase, pixels, side, 0, row);
+            for(int column = 1; column <= TextureSteps; column++) {
+                Vertex b = TexturePoint(center, hor, ver, axisZ, tint, energy, style, profile, depth, phase, pixels, side, column, row + 1);
+                Vertex c = TexturePoint(center, hor, ver, axisZ, tint, energy, style, profile, depth, phase, pixels, side, column, row);
+                Emit(a, b, c, d);
+                a = b;
+                d = c;
+            }
+        }
+    }
+}
+
+inline Vertex SurfacePoint(Vec   center,
+                           Vec   axisX,
+                           Vec   axisY,
+                           Vec   axisZ,
+                           Vec   tint,
+                           float energy,
+                           float style,
+                           int   profile,
+                           float depth,
+                           float phase,
+                           float spin,
+                           float side,
+                           int   sector,
+                           int   ring,
+                           bool  shader)
+{
+    float a = sector == SurfaceSectors ? 0.0f : Tau * sector / SurfaceSectors;
+    float f = (float)ring / SurfaceRings;
+    float h, r, uv, angle = a + spin;
+    if(profile == 1) {
+        float wave  = Cos(3.0f * (a + 0.50f * f) + phase + 0.18f * Sin(6.0f * f + phase) + side * 0.58f);
+        float tilt  = depth * (0.55f + 0.62f * wave + 0.06f * f) * (0.23f + 0.77f * Fade(f * 3.4f));
+        uv          = f;
+        h           = side * f * Sin(tilt);
+        r           = f * Cos(tilt);
+        angle      += side * (0.04f + 0.22f * f);
+    }
+    else {
+        float latitude = Tau * 0.25f * f;
+        uv = r = ring == SurfaceRings ? 1.0f : Sin(latitude);
+        h      = ring == SurfaceRings ? 0.0f : side * depth * Cos(latitude);
+    }
+    // A pressure wave rolls out in three dimensions. Displace both
+    // halves together to keep a continuous equator at the shock front.
+    if(!shader && profile == 0)
+        h += depth * r * r * (0.23f * Sin(3.0f * a + phase) + 0.12f * Cos(5.0f * a - phase));
+    Vec position = center + axisX * (r * Cos(angle)) + axisY * (r * Sin(angle)) + axisZ * h;
+    // Red carries signed depth in [0,1] on the same channel as a rock's
+    // local Z. Blue carries the animated tint blend. Wave uses normal RGB.
+    if(shader)
+        tint.X = 0.5f + 0.25f * h;
+    float u = uv * Cos(a), v = uv * Sin(a);
+    if(!shader && style >= 14.0f) {
+        // The legacy veil shader reads a skewed ellipse. Undo that
+        // projection in its chart so the *mesh* sets its silhouette.
+        float x = u, y = v / 3.65f;
+        u = 0.946f * x - 0.324f * y;
+        v = 0.324f * x + 0.946f * y;
+    }
+    return Vertex{position, u, v, tint, energy * 0.5f, style};
+}
+
+template <class Sink>
+inline void SurfaceMesh(Vec   center,
+                        Vec   axisX,
+                        Vec   axisY,
+                        Vec   axisZ,
+                        Vec   tint,
+                        float energy,
+                        float style,
+                        int   profile,
+                        float depth,
+                        float phase,
+                        float spin,
+                        bool  shader,
+                        Sink& Emit)
+{
+    if(!shader && style >= 14.0f) {
+        Vec originalX = axisX;
+        axisX         = originalX * 0.946f + axisY * 0.324f;
+        axisY         = (axisY * 0.946f - originalX * 0.324f) * 0.73f;
+    }
+    for(int side = -1; side <= 1; side += 2) {
+        for(int sector = 0; sector < SurfaceSectors; sector++) {
+            Vertex a = SurfacePoint(center, axisX, axisY, axisZ, tint, energy, style, profile, depth, phase, spin, side, sector, 0, shader);
+            Vertex b = a;
+            for(int ring = 1; ring <= SurfaceRings; ring++) {
+                Vertex d = SurfacePoint(center, axisX, axisY, axisZ, tint, energy, style, profile, depth, phase, spin, side, sector, ring, shader);
+                Vertex c = SurfacePoint(center, axisX, axisY, axisZ, tint, energy, style, profile, depth, phase, spin, side, sector + 1, ring, shader);
+                Emit(a, b, c, d);
+                a = d;
+                b = c;
+            }
+        }
+    }
+}
+
+// Four tapered faces and four cut tips use the same eight-quad
+// allocation as a trail. The mesh is independent of the camera.
+template <class Sink>
+inline void IceCrystal(Vec basePoint, Vec rise, Vec axis, float width, float phase, Vec tint, float energy, Vec right, Vec up, Sink& Emit)
+{
+    Vec   across   = Vec{-axis.Y, axis.X, 0.0f};
+    float length   = Root(rise.Dot(rise) + 0.000001f);
+    float tilt     = rise.Dot(axis) / length;
+    Vec   along    = Vec{axis.X * rise.Z / length, axis.Y * rise.Z / length, -tilt};
+    float twist    = Tau * phase;
+    float shoulder = 0.52f + 0.16f * Sin(11.0f * phase);
+    Vec   tip      = basePoint + rise * 2.0f;
+    Vec   neck     = basePoint + rise * (1.0f + shoulder);
+    Vec   source   = Vec{-0.46f, 0.41f, 0.79f};
+    for(int i = 0; i < 4; ++i) {
+        float  a         = twist + Tau * 0.25f * i;
+        Vec    p         = across * Cos(a) + along * Sin(a);
+        Vec    q         = along * Cos(a) - across * Sin(a);
+        Vec    normal    = (p + q) * 0.70710678f;
+        float  incidence = normal.Dot(source);
+        float  viewX = normal.Dot(right), viewY = normal.Dot(up);
+        float  grazing = Fade(2.3f * (viewX * viewX + viewY * viewY - 0.55f));
+        float  light   = energy * (0.48f + 0.31f * incidence + 0.28f * grazing);
+        Vec    bottomA = basePoint + p * (0.58f * width), bottomB = basePoint + q * (0.58f * width);
+        Vec    topA = neck + p * width, topB = neck + q * width;
+        Vertex v0 = Vertex{bottomA, -1.0f, -1.0f, tint, light, 15.25f};
+        Vertex v1 = Vertex{bottomB, 1.0f, -1.0f, tint, light, 15.25f};
+        Vertex v2 = Vertex{topB, 1.0f, shoulder, tint, light, 15.25f};
+        Vertex v3 = Vertex{topA, -1.0f, shoulder, tint, light, 15.25f};
+        Emit(v0, v1, v2, v3);
+        float flash = energy * (0.87f - 0.33f * incidence + 0.26f * grazing);
+        v0          = Vertex{topA, -1.0f, shoulder, tint, flash, 15.25f};
+        v1          = Vertex{topB, 1.0f, shoulder, tint, flash, 15.25f};
+        v2          = Vertex{tip, 0.0f, 1.0f, tint, flash, 15.25f};
+        v3          = v2;
+        Emit(v0, v1, v2, v3);
+    }
+}
+
+// Use a common trunk, then separate toward persistent 3D fork endpoints.
+// All movement is continuous in time, even during a bright return stroke.
+inline Vec BoltPoint(float t, float clock, float radius, float height, float offset, float spread, float phase, float heading, float reach, float noise)
+{
+    float drift  = 0.49f * Sin(5.6f * clock) + 0.11f * Sin(14.7f * clock);
+    float bend   = t * (1.0f - t);
+    float fork   = Fade((t - 0.09f - 0.32f * phase) * 1.95f);
+    float arc    = Tau * heading + 0.12f * Sin(7.1f * clock + phase * Tau);
+    float branch = spread * (0.22f + 0.68f * reach) * fork;
+    float jag    = fork * (0.025f + 0.093f * spread) * Sin(41.0f * t + 17.0f * phase + drift);
+    float x      = bend * (0.64f * Sin(10.7f * t + drift) + 0.27f * Sin(29.6f * t - drift));
+    float y      = bend * (0.54f * Cos(12.5f * t - drift) + 0.25f * Sin(23.8f * t + drift));
+    float z      = offset + height * t * (1.0f - 0.43f * spread * fork * (noise + 1.0f));
+    return Vec{radius * (x + branch * Cos(arc) + jag), radius * (y + branch * Sin(arc) - 0.58f * jag), z};
+}
+inline float BoltLight(float clock, float phase)
+{
+    float flare    = 0.5f + 0.5f * Cos(27.0f * clock + 0.9f * phase + 0.6f * Sin(13.0f * clock));
+    float residual = 0.31f + 0.13f * Sin(12.0f * clock + Tau * phase);
+    return Fade(clock * 45.0f) * Fade((1.0f - clock) * 2.6f) * (residual + 0.67f * flare * flare);
+}
+
+// A petal slips sideways as it rolls. Its two local axes are perpendicular
+// even when viewed edge on, independently of the observer's camera.
+inline Vec PetalSlip(float age, float phase, float noise, float size, float spread)
+{
+    float sway = Tau * (age * (1.7f + 0.42f * noise) + phase);
+    float a    = Tau * phase + 0.37f * Sin(0.72f * sway);
+    float slip = size * spread * (2.45f * Sin(sway) + 0.63f * Sin(2.1f * sway));
+    return Vec{slip * Cos(a), slip * Sin(a), size * spread * 0.48f * Cos(2.0f * sway)};
+}
+inline Vec PetalAxis(float age, float phase, float noise, float heading, float width, bool across)
+{
+    float flutter = Tau * (phase + age * (1.55f + 0.52f * noise));
+    float yaw     = Tau * heading + 1.76f * age * noise + 0.54f * Sin(flutter);
+    float tilt    = 0.71f + 0.87f * Sin(flutter + 0.53f) + 0.28f * Sin(2.63f * flutter);
+    if(across)
+        return Vec{-Sin(yaw) * width, Cos(yaw) * width, 0.0f};
+    return Vec{Cos(yaw) * Cos(tilt) * width, Sin(yaw) * Cos(tilt) * width, Sin(tilt) * width};
+}
+
+// Stable particle indices keep phases and force trajectories identical across
+// distances. Fade one sixth of the transition at a time, retiring the tail
+// first. Small accents, authored meshes, surfaces and gas are preserved.
+inline float ParticleWeight(int path, int count, int index, float lod)
+{
+    if(!(lod > 0.0f) || count <= 12 || !(path <= 6 || path == 9 || path == 14 || path == 15))
+        return 1.0f;
+    int floorCount = (count + 3) / 4;
+    if(floorCount < 12)
+        floorCount = 12;
+    if(index < floorCount)
+        return 1.0f;
+    float rank = ((float)(index - floorCount) + 0.5f) / (count - floorCount);
+    return Fade(6.0f * (1.0f - lod) - 5.0f * rank);
+}
+// END GENERATED SURFACES
+
+struct Particle
+{
+    float Phase, Direction, Radial, Noise, Bright, Band;
+
+    Vec At(const Layer& L, float T, View Camera, float Scale, float Clock) const
+    {
+        const float S     = L.Spread;
+        const float D     = L.Life * T;
+        const float Angle = Tau * (Direction + T * L.Turns);
+        float       A     = Angle;
+        float       R     = L.Radius * (1.f - S * Radial);
+        float       Z     = L.Height * T;
+        switch(L.Path) {
+        case Motion::Vortex:
+            // Three interleaved filaments, with individual turbulence.
+            A  = Tau * (Band + (Direction - .5f) * S + L.Turns * T) + S * .52f * Sin(11.f * T + Noise * 4.f);
+            R *= .22f + .92f * Sin(2.3f * T) + S * .16f * Sin(14.f * T + Phase * Tau);
+            Z += S * L.Height * .09f * Noise;
+            break;
+        case Motion::Orbit:
+            Z = Noise * L.Height + S * L.Height * Sin(A * 2.f);
+            break;
+        case Motion::Burst:
+            R *= (1.f - (1.f - T) * (1.f - T) * (1.f - T));
+            Z  = L.Height * Noise * (2.f * T - T * T);
+            break;
+        case Motion::Nova:
+            {
+                const float Range = (1.f - S * Radial) * (1.f - (1.f - T) * (1.f - T) * (1.f - T));
+                R                 = L.Radius * Range * Root(1.f - Noise * Noise);
+                // Vary the drag and lateral curl per ember, anchored to its seed.
+                A += S * Range * (.18f * Sin(7.f * T + Tau * Phase) + .28f * T * Noise);
+                Z  = L.Height * Range * (Noise + .085f * S * Sin(T * 12.f + Direction * Tau));
+                break;
+            }
+        case Motion::Fountain:
+            R *= T;
+            Z *= 1.f + S * .6f * Noise;
+            break;
+        case Motion::Rain:
+            R = L.Radius * Root(Radial);
+            Z = L.Height * (1.f - T);
+            break;
+        case Motion::Drift:
+            R  = L.Radius * (Root(Radial) + S * .14f * Sin(T * 9.f + Noise * 4.f));
+            Z += Noise * L.Height * S * .2f;
+            break;
+        case Motion::Infall:
+            {
+                // Project an inclined spiral through a point lens. The outer image
+                // bends around the Einstein radius instead of crossing the origin.
+                const float Phi  = Tau * (Direction + L.Turns * T * (.42f + .58f * T));
+                const float Dist = L.Radius * (1.f - .985f * T * T) * (.69f + .31f * Radial);
+                // A fixed, inclined orbit projected into the current lens plane.
+                const Vec   A0{.894f, .36f, .268f}, B0{-.134f, -.352f, .926f}, E0{-.428f, .863f, .267f};
+                const Vec   P = (A0 * Cos(Phi) + B0 * (S * Sin(Phi) + .021f * Noise) + E0 * (Sin(Phi) * Root(1.f - S * S))) * Dist;
+                const float X = P.Dot(Camera.Right), Y = P.Dot(Camera.Up);
+                const float H    = L.Height * (1.f + .024f * Noise);
+                const float M    = Scale * .5f * (1.f + Root(1.f + 4.f * H * H / (X * X + Y * Y + .001f)));
+                const float Tilt = .025f * Noise;
+                return Camera.Right * ((X * Cos(Tilt) - Y * Sin(Tilt)) * M) + Camera.Up * ((X * Sin(Tilt) + Y * Cos(Tilt)) * M) + Vec{0, 0, L.Offset};
+            }
+        case Motion::Debris:
+        case Motion::Rock:
+        case Motion::Volume:
+        case Motion::Shader:
+        case Motion::Horizon:
+        case Motion::Wave:
+        case Motion::Fireball:
+        case Motion::Ground:
+        case Motion::Ice:
+            break;    // Sampled separately.
+        case Motion::Bolt:
+            return BoltPoint(T, Clock, L.Radius, L.Height, L.Offset, S, Phase, Direction, Radial, Noise);
+        case Motion::Arc:
+            if(L.Route.AimedArc) {
+                return L.Route.From * (1.f - T) + L.Route.To * (L.Radius * S * Noise * .17f) +
+                       Vec{0, 0, L.Offset + 4.f * T * (1.f - T) * L.Height * (1.f + .26f * Noise * S)};
+            }
+            return {L.Radius * (T - 1.f), L.Radius * S * Noise * .17f, L.Offset + 4.f * T * (1.f - T) * L.Height * (1.f + .26f * Noise * S)};
+        case Motion::Surge:
+            A  = Tau * (Band + .08f * S * Noise + T * L.Turns);
+            R *= (1.f - .94f * T * T);
+            Z  = L.Height * (.072f * Sin(T * 12.f + Direction * 2.f) + T * T * T + .22f * Sin(3.14f * T) * Radial);
+            break;
+        }
+        float FinalZ = Z + L.Offset + .5f * L.Gravity * D * D;
+        if(L.Forces.Range == 0.f && L.Path == Motion::Nova && L.Gravity < 0 && L.Offset >= 0 && FinalZ < 0)
+            FinalZ = -FinalZ * .14f * (1.f - T);
+        return {R * Cos(A), R * Sin(A), FinalZ};
+    }
+    // BEGIN GENERATED FORCES
+    static Vec XYZ(float x, float y, float z) { return {x, y, z}; }
+    // Every sample starts at the particle's own birth. Fixed steps and
+    // interpolation keep scrubbing and eight-segment trails on one path.
+    static Vec Deflect(Vec v, Vec n, ForceField f)
+    {
+        float speed = v.Dot(n);
+        if(speed >= 0.0f)
+            return v;
+        float restitution = speed < -6.0f ? f.Bounce : 0.0f;
+        return (v - n * speed) * (1.0f - f.Friction) - n * (speed * restitution);
+    }
+    static Vec Outside(Vec p, Vec center, ForceField f)
+    {
+        Vec   d       = p - center;
+        float radius2 = f.Sphere * f.Sphere;
+        if(f.Sphere > 0.0f && d.Dot(d) < radius2) {
+            float r = Root(d.Dot(d));
+            p       = center + (r > 0.0001f ? d * (f.Sphere / r) : XYZ(0.0f, 0.0f, f.Sphere));
+        }
+        if(f.Ground > 0.0f && p.Z < f.FloorZ) {
+            p.Z          = f.FloorZ;
+            d            = p - center;
+            float planar = d.X * d.X + d.Y * d.Y, limit = radius2 - d.Z * d.Z;
+            if(planar < limit) {
+                float radius = Root(limit);
+                Vec   axis   = planar > 0.00001f ? XYZ(d.X, d.Y, 0.0f) * (1.0f / Root(planar)) : XYZ(1.0f, 0.0f, 0.0f);
+                p            = XYZ(center.X, center.Y, f.FloorZ) + axis * radius;
+            }
+        }
+        return p;
+    }
+    static Vec CollisionCross(Vec a, Vec b) { return XYZ(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X); }
+    static Vec SurfaceVector(ForceField f, int k) { return XYZ(f.Surface[k], f.Surface[k + 1], f.Surface[k + 2]); }
+    // Traverse the editor's flat BVH. Sweep the complete step, including
+    // its start, so fast sparks can hit either side of an open triangle.
+    static float SurfaceHit(ForceField f, Vec pos, Vec step, float hit, Vec& normal)
+    {
+        Vec end = pos + step * hit;
+        int i   = 0;
+        while(i + 8 <= f.SurfaceSize) {
+            int next = (int)f.Surface[i + 6], count = (int)f.Surface[i + 7];
+            if(next <= i || next > f.SurfaceSize || count < 0 || count > 4)
+                break;
+            Vec lo = SurfaceVector(f, i), hi = SurfaceVector(f, i + 3);
+            if((pos.X < lo.X && end.X < lo.X) || (pos.X > hi.X && end.X > hi.X) || (pos.Y < lo.Y && end.Y < lo.Y) || (pos.Y > hi.Y && end.Y > hi.Y) ||
+               (pos.Z < lo.Z && end.Z < lo.Z) || (pos.Z > hi.Z && end.Z > hi.Z)) {
+                i = next;
+                continue;
+            }
+            i += 8;
+            if(count == 0)
+                continue;
+            for(int face = 0; face < count && i + 9 <= next; face++, i += 9) {
+                Vec   a = SurfaceVector(f, i), u = SurfaceVector(f, i + 3), v = SurfaceVector(f, i + 6);
+                Vec   h = CollisionCross(step, v), s = pos - a;
+                float det = u.Dot(h);
+                if(det > -0.00000001f && det < 0.00000001f)
+                    continue;
+                float b = s.Dot(h) / det;
+                if(b < -0.00001f || b > 1.00001f)
+                    continue;
+                Vec   q = CollisionCross(s, u);
+                float c = step.Dot(q) / det;
+                if(c < -0.00001f || b + c > 1.00001f)
+                    continue;
+                float at = v.Dot(q) / det;
+                if(at < 0.0f || at >= hit)
+                    continue;
+                Vec   n     = CollisionCross(u, v);
+                float scale = Root(n.Dot(n));
+                if(scale <= 0.00000001f)
+                    continue;
+                normal = n * ((det < 0.0f ? -1.0f : 1.0f) / scale);
+                hit    = at;
+            }
+            i = next;
+        }
+        return hit;
+    }
+
+    void Trace(const Layer& l, float age, float length, View camera, float mass, float clock, Vec* points) const
+    {
+        ForceField f      = l.Forces;
+        Vec        center = XYZ(f.X, f.Y, f.Z), wind = XYZ(f.WindX, f.WindY, f.WindZ);
+        Vec        basePoint = At(l, 0.0f, camera, mass, clock);
+        if(l.Sprite == Shape::Petal)
+            basePoint = basePoint + PetalSlip(0.0f, Phase, Noise, l.Size, l.Spread);
+        Vec pos = Outside(basePoint, center, f), drift = XYZ(0.0f, 0.0f, 0.0f);
+        int steps = 24 + (int)(l.Life * 14.0f);
+        if(steps > 72)
+            steps = 72;
+        float dt     = l.Life / steps;
+        int   sample = l.Trail > 0.0f ? 8 : 0;
+        float invDt = 1.0f / dt, drag = 1.0f / (1.0f + f.Drag * dt);
+        for(int s = 1; s <= steps; s++) {
+            float t    = (float)s / steps;
+            Vec   goal = At(l, t, camera, mass, clock);
+            if(l.Sprite == Shape::Petal)
+                goal = goal + PetalSlip(t, Phase, Noise, l.Size, l.Spread);
+            Vec natural    = (goal - basePoint) * invDt;
+            basePoint      = goal;
+            Vec   force    = wind;
+            Vec   relative = pos - center;
+            float dist2    = relative.Dot(relative);
+            if(dist2 < f.Range * f.Range) {
+                float dist     = Root(dist2);
+                float q        = 1.0f - dist / f.Range;
+                float strength = q * q * (3.0f - 2.0f * q) / Root(dist2 + 0.0064f * f.Range * f.Range);
+                Vec   tangent  = XYZ(-relative.Y, relative.X, 0.0f);
+                force          = force + (tangent * f.Spin - relative * f.Pull) * strength;
+            }
+            if(f.Gust > 0.0f) {
+                // A smooth divergence-free wind. Each component depends on
+                // the other axes so nearby sparks travel in coherent eddies.
+                float u    = t * l.Life * 2.5f + Phase * 0.35f;
+                Vec   curl = XYZ(
+                    Sin(pos.Y * 0.031f + pos.Z * 0.012f + u), Cos(pos.X * 0.024f - pos.Z * 0.019f - u * 1.3f), Sin(pos.X * 0.016f + pos.Y * 0.028f + u * 0.8f));
+                force = force + curl * f.Gust;
+            }
+            Vec v = (natural + drift + force * dt) * drag;
+            // Legacy layers still take a single sweep. Mesh layers can
+            // strike a wall, a floor and another face in the same step.
+            float began = 0.0f;
+            for(int pass = 0; pass < 3; pass++) {
+                Vec   step   = v * (dt * (1.0f - began));
+                float hit    = 1.0f;
+                Vec   normal = XYZ(0.0f, 0.0f, 1.0f);
+                if(f.Ground > 0.0f && step.Z < 0.0f && pos.Z + step.Z < f.FloorZ)
+                    hit = (f.FloorZ - pos.Z) / step.Z;
+                if(pass != 0) {
+                    relative = pos - center;
+                    dist2    = relative.Dot(relative);
+                }
+                float a = step.Dot(step), b = relative.Dot(step);
+                if(f.Sphere > 0.0f && a > 0.000001f && b < 0.0f) {
+                    float disc = b * b - a * (dist2 - f.Sphere * f.Sphere);
+                    if(disc > 0.0f) {
+                        float entry = (-b - Root(disc)) / a;
+                        if(entry < 0.0f)
+                            entry = 0.0f;
+                        if(entry < hit) {
+                            hit    = entry;
+                            Vec n  = relative + step * hit;
+                            normal = n * (1.0f / Root(n.Dot(n) + 0.0000001f));
+                        }
+                    }
+                }
+                float primitive = hit;
+                if(f.SurfaceSize > 0)
+                    hit = SurfaceHit(f, pos, step, hit, normal);
+                if(hit < 1.0f)
+                    v = Deflect(v, normal, f);
+                Vec contact = pos + step * hit;
+                // Separate from the plane to avoid a second hit at time zero.
+                if(hit < primitive)
+                    contact = contact + normal * 0.001f;
+                float until = hit == 1.0f ? 1.0f : began + (1.0f - began) * hit;
+                bool  again = f.SurfaceSize > 0 && until < 1.0f && pass < 2;
+                while(sample >= 0) {
+                    float target = (age - length * ((float)sample / 8.0f)) * steps;
+                    if(target > s && s < steps)
+                        break;
+                    float mix = target - (s - 1);
+                    if(mix < began)
+                        mix = began;
+                    if(again && mix > until)
+                        break;
+                    Vec point      = mix <= until ? pos + step * ((mix - began) / (1.0f - began)) : contact + v * (dt * (mix - until));
+                    points[sample] = Outside(point, center, f);
+                    if(sample == 0)
+                        return;
+                    sample--;
+                }
+                if(!again) {
+                    pos = Outside(contact + v * (dt * (1.0f - until)), center, f);
+                    break;
+                }
+                pos   = Outside(contact, center, f);
+                began = until;
+            }
+            drift = v - natural;
+        }
+    }
+    // END GENERATED FORCES
+};
+inline Vec Side(Vec Delta, View Camera)
+{
+    const float X = Delta.Dot(Camera.Right), Y = Delta.Dot(Camera.Up);
+    return (Camera.Up * X - Camera.Right * Y) * (1.f / Root(X * X + Y * Y + 1.e-10f));
+}
+
+// A fixed number of vertices per layer lets the UE renderer reuse the index buffer.
+// U spans the width. V is [-1,1] for billboards or [0,1] for the whole ribbon.
+template <class Sink>
+inline void Sample(const Layer& source, unsigned Seed, float Time, View Camera, Sink&& Draw, float Lod = 0.f)
+{
+    const Vec Move = source.Route.Active ? source.Translation(Time) : Vec{};
+    auto      Emit = [&](Vertex A, Vertex B, Vertex C, Vertex D) {
+        if(source.Route.Active && A.Energy != 0.f) {
+            A.Position = A.Position + Move;
+            B.Position = B.Position + Move;
+            C.Position = C.Position + Move;
+            D.Position = D.Position + Move;
+        }
+        Draw(A, B, C, D);
+    };
+    const float TimeBeforeKeys = Time;
+    const Layer L              = source.Animated(Time);
+    const bool  Ribbon         = L.Trail > 0.f;
+    const bool  Burst          = L.Path == Motion::Burst || L.Path == Motion::Nova;
+    const bool  Infall         = L.Path == Motion::Infall;
+    const float Local          = Time - L.Delay;
+    const float Clock          = Clamp01(Local / L.Life);
+    const float Mass           = Fade(Clock * 6.f) * (1.f - Fade((Clock - .745f) / .255f));
+    const bool  Custom         = L.Path == Motion::Shader;
+    const bool  Horizon        = L.Path == Motion::Horizon;
+    const bool  Wave           = L.Path == Motion::Wave;
+    const bool  Curved         = (Custom || Wave) && L.Profile != 2;
+    const bool  Crystal        = L.Path == Motion::Ice && L.Sprite == Shape::Shard;
+    const int   Quads          = L.Texture && L.Count > 0 ? TextureQuads * (Curved ? 2 : 1)
+                                 : Curved && L.Count > 0  ? SurfaceQuads
+                                                          : L.Count * ((Ribbon || Crystal) ? TrailSteps : 1);
+    if(!Quads)
+        return;
+    const bool Ground = L.Path == Motion::Ground, Fire = L.Path == Motion::Fireball, Ice = L.Path == Motion::Ice;
+    const bool Bolt = L.Path == Motion::Bolt, Flight = L.Path == Motion::Arc || L.Path == Motion::Surge;
+    if(Local < 0.f || ((Infall || Custom || Horizon || Wave || Ground || Fire || Ice || Bolt || Flight) && Clock >= 1.f)) {
+        for(int Q = 0; Q < Quads; ++Q) Emit(Vertex{}, Vertex{}, Vertex{}, Vertex{});
+        return;
+    }
+    if(Custom || Horizon || Wave || Ground) {
+        const float D     = 1.f - Clock;
+        const float R     = L.Radius * (Custom ? 1.f : Horizon ? 3.95f * Mass : Ground ? .52f + .48f * Fade(Clock * 6.f) : 1.12f * (1.f - D * D * D));
+        const int   Mount = Custom ? static_cast<int>(L.Sprite) / 32 : 0;
+        Vec         X{R, 0, 0}, Y{0, 0, R}, C{0, 0, L.Offset};
+        if(Ground || Mount == 1 || (Wave && L.Sprite != Shape::Mist))
+            Y = Vec{0, R, 0};
+        if(Mount == 3)
+            X = Vec{0, R, 0};
+        if(Mount == 2 && !Curved) {
+            X = Camera.Right * R;
+            Y = Camera.Up * R;
+        }
+        if(Horizon) {
+            float x = Camera.Right.Dot(DiskAxis), y = Camera.Up.Dot(DiskAxis);
+            if(x * x + y * y < 1.e-6f) {
+                x = 0;
+                y = 1;
+            }
+            float scale = R / Root(x * x + y * y);
+            X           = (Camera.Right * y - Camera.Up * x) * scale;
+            Y           = (Camera.Up * y + Camera.Right * x) * scale;
+        }
+        const float E        = L.Glow * (Custom ? 1.f : Horizon ? Fade(Mass * 8.f) : Ground ? Fade(Clock * 9.f) * Fade(D * 1.6f) : Fade(Clock * 45.f) * D * D);
+        const float TintTime = Custom ? L.Curve(2, Clamp01((TimeBeforeKeys - L.Delay) / L.Life), Clock) : Clock;
+        const Vec   Tint     = Custom ? Vec{.5f, 0, TintTime} : L.Start * D + L.End * Clock;
+        // Shader layers store their compiled program index in the sprite slot.
+        const float Style = (Custom                    ? 16.f + float(static_cast<int>(L.Sprite) % 32)
+                             : Horizon                 ? 8.f
+                             : Ground                  ? 11.f
+                             : L.Sprite == Shape::Mist ? 14.f
+                                                       : 9.f) +
+                            Clock * .875f * (Horizon ? Clamp01(L.Life * .29f) : 1.f);
+        if(Curved || L.Texture) {
+            const Vec Z = Mount == 3 ? Vec{R, 0, 0} : (Mount == 1 || (Wave && L.Sprite != Shape::Mist)) ? Vec{0, 0, R} : Vec{0, R, 0};
+            if(L.Texture) {
+                const Vec Color = L.Start * (1.f - TintTime) + L.End * TintTime;
+                TextureMesh(C, X, Y, Z, Color, E, Style, L.Profile, L.Depth, Clock * Tau, Clock * Tau * L.Turns, L.Texture, Emit);
+                return;
+            }
+            SurfaceMesh(C, X, Y, Z, Tint, E, Style, L.Profile, L.Depth, Clock * Tau, Clock * Tau * L.Turns, Custom, Emit);
+            return;
+        }
+        Emit(Vertex{C - X - Y, -1, -1, Tint, E, Style},
+             Vertex{C + X - Y, 1, -1, Tint, E, Style},
+             Vertex{C + X + Y, 1, 1, Tint, E, Style},
+             Vertex{C - X + Y, -1, 1, Tint, E, Style});
+        for(int Q = 1; Q < Quads; ++Q) Emit(Vertex{}, Vertex{}, Vertex{}, Vertex{});
+        return;
+    }
+    for(int I = 0; I < L.Count; ++I) {
+        const float Weight = ParticleWeight(static_cast<int>(L.Path), L.Count, I, Lod);
+        if(Weight <= 0.f) {
+            const int End = (L.Count - I) * (Ribbon ? TrailSteps : 1);
+            for(int Q = 0; Q < End; ++Q) Emit(Vertex{}, Vertex{}, Vertex{}, Vertex{});
+            break;
+        }
+        const unsigned Id = Seed + static_cast<unsigned>(I) * 13u;
+        const Particle P{Random(Id), Random(Id + 1), Random(Id + 2), Random(Id + 3) * 2.f - 1.f, Random(Id + 4), float(I % 3) / 3.f};
+        if(Fire || Ice) {
+            const float T      = Clamp01((Clock - .18f * P.Phase * L.Spread) / (1.f - .18f * P.Phase * L.Spread));
+            const float A      = Tau * P.Direction;
+            const float Extent = L.Radius * Root(P.Radial) * (.34f + .66f * L.Spread);
+            const float Growth = Fade(T * (Ice ? 4.5f : 3.5f));
+            const float R      = Extent * (Ice ? 1.f : Growth);
+            const float H      = L.Height * (1.f - .54f * P.Radial + .28f * P.Noise);
+            const float Width  = L.Size * (.55f + .65f * P.Bright);
+            const Vec   Axis{Cos(A), Sin(A), 0};
+            const Vec   Rise = Ice ? (Axis * (R * .45f) + Vec{0, 0, H * .5f}) * (Growth * Fade((1.f - T) * 5.f)) : Vec{0, 0, 0};
+            const Vec   C    = Axis * R + Vec{0, 0, L.Offset + (Fire ? H * (.24f * Growth + T * T) : 0.f)} + Rise;
+            const Vec   X    = Ice ? Side(Rise, Camera) * Width : Camera.Right * (Width * Root(Growth) * (.82f + .55f * T));
+            const Vec   Y    = Ice ? Rise : Camera.Up * (Width * Root(Growth) * (.87f + .64f * T));
+            const float E    = L.Glow * (.65f + .55f * P.Bright);
+            const Vec   RGB  = (L.Start * (1.f - T) + L.End * T) * (.78f + .22f * P.Bright);
+            if(Crystal) {
+                const float growth = Growth * Fade((1.f - T) * 5.f);
+                IceCrystal(C - Rise, Rise, Axis, Width * Root(growth), P.Phase, RGB, E * growth, Camera.Right, Camera.Up, Emit);
+                continue;
+            }
+            const float Style = (Fire ? 10.f : 12.f) + T * .875f;
+            Emit(Vertex{C - X - Y, -1, -1, RGB, E, Style},
+                 Vertex{C + X - Y, 1, -1, RGB, E, Style},
+                 Vertex{C + X + Y, 1, 1, RGB, E, Style},
+                 Vertex{C - X + Y, -1, 1, RGB, E, Style});
+            for(int J = 1; Ribbon && J < TrailSteps; ++J) Emit(Vertex{}, Vertex{}, Vertex{}, Vertex{});
+            continue;
+        }
+        const float Age      = Burst    ? Clamp01(Local / L.Life - .085f * P.Phase * L.Spread)
+                               : Bolt   ? 1.f
+                               : Flight ? Clamp01((Clock - P.Phase * L.Spread * .46f) / (1.f - L.Spread * .46f))
+                               : Infall ? Fract(P.Phase + Clock * (1.3f + .46f * P.Radial) + .7f * Clock * Clock * Clock * Clock)
+                                        : Fract(Local / L.Life + P.Phase);
+        const float Envelope = Bolt
+                                   ? BoltLight(Clock, P.Phase)
+                                   : Fade(Age * (Burst ? 80.f : 9.f)) * Fade((1.f - Age) * (Infall || Flight ? 14.f : 4.f)) * (Infall ? Fade(Mass * 3.f) : 1.f);
+        const float Width    = (Bolt ? L.Size + 6.f : L.Size) * (.55f + .75f * P.Bright) * (.65f + .35f * Envelope) * (Infall ? Root(Mass) : 1.f);
+        const float Energy   = L.Glow * Envelope * (.35f + .85f * P.Bright) * Weight;
+        const Vec   RGB      = L.Start * (1.f - Age) + L.End * Age;
+        const auto  At       = [&](float T) { return P.At(L, T, Camera, Mass, Clock); };
+        const float Length   = Bolt ? 1.f : (L.Trail / L.Life < Age ? L.Trail / L.Life : Age);
+        Vec         Points[TrailSteps + 1];
+        const bool  Simulated = L.Forces.Range > 0.f;
+        if(Simulated)
+            P.Trace(L, Age, Length, Camera, Mass, Clock, Points);
+        Vec Head = Simulated ? Points[0] : At(Age);
+        if(!Ribbon) {
+            Vec   X = Camera.Right * Width, Y = Camera.Up * Width;
+            float Style = static_cast<float>(L.Sprite);
+            if(L.Sprite == Shape::Petal) {
+                if(!Simulated)
+                    Head = Head + PetalSlip(Age, P.Phase, P.Noise, L.Size, L.Spread);
+                X     = PetalAxis(Age, P.Phase, P.Noise, P.Direction, Width, true);
+                Y     = PetalAxis(Age, P.Phase, P.Noise, P.Direction, Width, false);
+                Style = 15.f;
+            }
+            Emit(Vertex{Head - X - Y, -1, -1, RGB, Energy, Style},
+                 Vertex{Head + X - Y, 1, -1, RGB, Energy, Style},
+                 Vertex{Head + X + Y, 1, 1, RGB, Energy, Style},
+                 Vertex{Head - X + Y, -1, 1, RGB, Energy, Style});
+            continue;
+        }
+        Vec Start = Head;
+        Vec Ahead = Simulated ? Points[1] : At(Age - Length / TrailSteps);
+        Vec Edge  = Side(Head - Ahead, Camera) * Width;
+        for(int J = 0; J < TrailSteps; ++J) {
+            const float U = float(J) / TrailSteps, V = float(J + 1) / TrailSteps;
+            const Vec   End = Ahead;
+            if(J + 1 < TrailSteps)
+                Ahead = Simulated ? Points[J + 2] : At(Age - Length * (float(J + 2) / TrailSteps));
+            const Vec   Next  = Side(Start - Ahead, Camera) * (Width * (1.f - .68f * V));
+            const float Style = Bolt ? 13.f + .86f * P.Direction : 4.f + static_cast<float>(L.Sprite);
+            Emit(Vertex{Start - Edge, -1, U, RGB, Energy, Style},
+                 Vertex{Start + Edge, 1, U, RGB, Energy, Style},
+                 Vertex{End + Next, 1, V, RGB, Energy, Style},
+                 Vertex{End - Next, -1, V, RGB, Energy, Style});
+            Start = End;
+            Edge  = Next;
+        }
+    }
+}
+}    // namespace TsubuNova

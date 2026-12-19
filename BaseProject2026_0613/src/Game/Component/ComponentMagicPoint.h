@@ -16,7 +16,7 @@ USING_PTR(ComponentMagicPoint);
 //! @brief 必殺ゲージの溜まる量 (仮の値。調整は ToDo の A10)
 namespace SpecialGauge {
 constexpr float MAX        = 100.0f;    //!< 満タンの量
-constexpr float PER_SECOND = 2.0f;      //!< 試合中、1秒ごとに溜まる量(これだけなら 50秒で満タン)
+constexpr float PER_SECOND = 60.0f;     //!< 試合中、1秒ごとに溜まる量。注意: 必殺技の確認用に 60(約2秒で満タン)にしている。本番は 2.0f(50秒で満タン)
 constexpr float ON_HIT     = 12.0f;     //!< 投げた物・爆発を相手に当てた時に溜まる量
 constexpr float ON_DAMAGED = 8.0f;      //!< 当てられた時に溜まる量
 }    // namespace SpecialGauge

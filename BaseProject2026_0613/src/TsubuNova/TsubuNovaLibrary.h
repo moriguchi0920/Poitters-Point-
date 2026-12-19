@@ -1,0 +1,232 @@
+#pragma once
+#include "TsubuNovaCore.h"
+namespace TsubuNova {
+struct Clip
+{
+    const Layer* Layers;
+    int          LayerCount;
+    unsigned     Seed;
+    float        Duration;
+    bool         Loop;
+    bool         Baked;
+    float        Turbulence;
+    float        LodStart, LodEnd, Focus;
+    bool         Cast;
+    float        DistanceLod(float meters) const { return LodEnd > LodStart && meters > LodStart ? Clamp01((meters - LodStart) / (LodEnd - LodStart)) : 0.f; }
+};
+inline constexpr Key Keys0_1[] = {
+    {0, 0.0f, 1.0f, 1},
+    {0, 0.6f, 0.8f, 1},
+    {0, 1.0f, 0.0f, 1}
+};
+inline constexpr Key Keys0_2[] = {
+    {0, 0.0f, 0.0f, 1},
+    {0, 0.5f, 0.8f, 1},
+    {0, 0.9f, 1.6f, 1},
+    {0, 1.0f, 0.0f, 1}
+};
+inline constexpr Layer Layers0[] = {
+    {Motion(6),
+     Shape(0),
+     170, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.3f, 1.7f,
+     0.6f, 170.0f,
+     150.0f, 0.0f,
+     0.55f, 0.14f,
+     0.0f, 10.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(0),
+     Shape(0),
+     220, {1.0f, 0.7607843f, 0.2901961f},
+     {1.0f, 0.47843137f, 0.07058824f},
+     1.1f, 1.5f,
+     0.7f, 45.0f,
+     200.0f, 1.2f,
+     0.25f, 0.18f,
+     0.0f, 0.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0,
+     Keys0_1, 3},
+    {Motion(1),
+     Shape(0),
+     220, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.6f, 1.6f,
+     0.7f, 290.0f,
+     1.0f, 0.35f,
+     0.05f, 0.16f,
+     0.0f, 3.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0,
+     Keys0_2, 4},
+    {Motion(1),
+     Shape(0),
+     120, {1.0f, 0.7607843f, 0.2901961f},
+     {1.0f, 0.47843137f, 0.07058824f},
+     1.3f, 1.3f,
+     0.7f, 70.0f,
+     2.0f, -0.8f,
+     0.2f, 0.2f,
+     0.0f, 3.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(15),
+     Shape(0),
+     90, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.4f, 1.4f,
+     0.55f, 200.0f,
+     40.0f, 0.0f,
+     0.5f, 0.2f,
+     0.0f, 20.0f,
+     0.05f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(5),
+     Shape(1),
+     14, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     7.0f, 2.2f,
+     0.35f, 30.0f,
+     140.0f, 0.0f,
+     0.5f, 0.0f,
+     0.0f, 0.0f,
+     0.35f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0}
+};
+inline constexpr Key Keys1_3[] = {
+    {0,  0.0f, 0.0f, 1},
+    {0, 0.15f, 1.4f, 1},
+    {0,  0.6f, 0.7f, 1},
+    {0,  1.0f, 0.0f, 1}
+};
+inline constexpr Key Keys1_4[] = {
+    {0, 0.0f, 0.0f, 1},
+    {0, 0.2f, 1.0f, 1},
+    {0, 1.0f, 0.0f, 1}
+};
+inline constexpr Layer Layers1[] = {
+    {Motion(9),
+     Shape(0),
+     70, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.9529412f, 0.76862746f},
+     1.6f, 2.4f,
+     0.22f, 130.0f,
+     70.0f, 0.0f,
+     0.3f, 0.08f,
+     0.0f, 60.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(9),
+     Shape(0),
+     260, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.47843137f, 0.07058824f},
+     1.2f, 1.9f,
+     0.7f, 330.0f,
+     50.0f, 0.0f,
+     0.4f, 0.12f,
+     -420.0f,
+     90.0f, 0.0f,
+     0.0f, 1.0f,
+     0.0f, 0.0f,
+     0, nullptr,
+     0, ForceField{0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 0.0f, 0.0f, 180.0f, 0.0f, 0.0f, 75.0f, 0.0f, 0.0f, 0.35f, 0.3f, 1.0f}},
+    {Motion(2),
+     Shape(0),
+     60, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.6f, 2.2f,
+     0.25f, 290.0f,
+     40.0f, 0.0f,
+     0.5f, 0.05f,
+     0.0f, 90.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(1),
+     Shape(1),
+     60, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     3.2f, 2.4f,
+     0.5f, 249.0f,
+     25.0f, 0.08f,
+     0.35f, 0.0f,
+     0.0f, 95.0f,
+     0.55f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0,
+     Keys1_3, 4},
+    {Motion(1),
+     Shape(0),
+     160, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.0f, 1.6f,
+     0.6f, 249.0f,
+     30.0f, 0.12f,
+     0.5f, 0.0f,
+     0.0f, 95.0f,
+     0.55f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0,
+     Keys1_4, 3}
+};
+inline constexpr Key Keys2_2[] = {
+    {0, 0.0f, 1.0f, 1},
+    {0, 0.6f, 0.8f, 1},
+    {0, 1.0f, 0.0f, 1}
+};
+inline constexpr Layer Layers2[] = {
+    {Motion(5),
+     Shape(1),
+     5, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.9529412f, 0.76862746f},
+     14.0f, 2.6f,
+     0.18f, 6.0f,
+     10.0f, 0.0f,
+     0.5f, 0.0f,
+     0.0f, 0.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(9),
+     Shape(0),
+     50, {1.0f, 0.9529412f, 0.76862746f},
+     {1.0f, 0.7607843f, 0.2901961f},
+     1.2f, 1.7f,
+     0.22f, 90.0f,
+     4.0f, 0.0f,
+     0.15f, 0.06f,
+     0.0f, 4.0f,
+     0.0f, 0.0f,
+     1.0f, 0.0f,
+     0.0f, 0},
+    {Motion(3),
+     Shape(0),
+     60, {1.0f, 1.0f, 1.0f},
+     {1.0f, 0.47843137f, 0.07058824f},
+     1.2f, 1.7f,
+     0.45f, 25.0f,
+     140.0f, 0.0f,
+     0.7f, 0.07f,
+     -600.0f,
+     0.0f, 0.0f,
+     0.0f, 1.0f,
+     0.0f, 0.0f,
+     0, Keys2_2,
+     3}
+};
+inline constexpr Clip Library[] = {
+    {Layers0, 6, 2201u, 0.9f, false, false, 1.0f, 0.0f, 0.0f, 80.0f, false},
+    {Layers1, 5, 3307u, 1.2f, false, false, 1.0f, 0.0f, 0.0f, 60.0f, false},
+    {Layers2, 3, 4409u, 0.6f, false, false, 1.0f, 0.0f, 0.0f,  0.0f, false}
+};
+inline constexpr int ClipCount = 3;
+}    // namespace TsubuNova

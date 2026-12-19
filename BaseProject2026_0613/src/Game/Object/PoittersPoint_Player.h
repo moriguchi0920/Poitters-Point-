@@ -64,6 +64,13 @@ public:
     //! @brief 回避(飛び込み)1回で進む距離を取得する
     float GetDodgeDistance() const { return data_.dodge_distance_; }
 
+    //! @brief 必殺技を変える(付いていた技は外れる。キャラセレクトで選んだ技を付ける時に使う)
+    //! @details Init の後(Spawn の後)でも呼べる。まだ作っていない技なら技は無しになる
+    void SetSpecialType(SpecialType type);
+
+    //! @brief 今の必殺技の種類
+    SpecialType GetSpecialType() const { return special_type_; }
+
     //------------------------------------------------------------------
     //! @name 被弾 (IHitReceiver。攻撃する側は PoittersPoint_Hit.h の ApplyHit を使う)
     //------------------------------------------------------------------
@@ -178,6 +185,9 @@ private:
     // キャラクターのデータ(モデル・アニメーション・性能)。中身は PoittersPoint_CharacterData.cpp で決める
     // Spawn を使わずに作られた時(GUIからの生成など)は騎士のデータになる
     CharacterData data_ = GetCharacterData(CharacterType::Knight);
+
+    // 今の必殺技(SetSpecialType で変える)
+    SpecialType special_type_ = SpecialType::None;
 };
 
 }    // namespace PoittersPoint

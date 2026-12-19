@@ -46,7 +46,7 @@ enum class SpecialType
 
 //! @brief キャラクター1体分のデータ
 //! @note  「未使用」と書いた項目は、データとして先に用意しているだけで、まだゲームに反映していない。
-//!        必殺技の中身は ToDo の B2 で作る。
+//!        必殺技は ToDo の B2 で1種ずつ作っている(騎士の CircleSlash は作成済み)。
 struct CharacterData
 {
     CharacterType type_ = CharacterType::Knight;    //!< 種類
@@ -83,7 +83,7 @@ struct CharacterData
     float       gauge_gain_ratio_   = 1.0f;                 //!< 必殺ゲージが溜まる速さの倍率 (魔法使いの溜まるのが早い)
     float       tenacity_chance_    = 0.0f;                 //!< 倒れるダメージを受けた時に体力 1 で耐える確率 0.0〜1.0 (忍者のきあいのハチマキ)
     PassiveType passive_            = PassiveType::None;    //!< パッシブの種類(表示用。効果は上の倍率・確率で決まる)
-    SpecialType special_            = SpecialType::None;    //!< 【未使用】必殺技の種類 (B2 で中身を作る)
+    SpecialType special_ = SpecialType::None;    //!< 最初に付く必殺技 (Player::SetSpecialType で別の技に変えられる。キャラセレクトで技を選ぶ時に使う)
     //@}
 };
 
@@ -91,5 +91,8 @@ struct CharacterData
 //! @param type キャラクターの種類
 //! @return データ(全キャラクター共通の表の中身。書き換えずにコピーして使う)
 const CharacterData& GetCharacterData(CharacterType type);
+
+//! @brief 必殺技の名前(画面に出す用。UTF-8)
+const char* GetSpecialName(SpecialType type);
 
 }    // namespace PoittersPoint
