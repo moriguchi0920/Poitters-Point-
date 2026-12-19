@@ -56,12 +56,12 @@ private:
     float  distance_  = 30.0f;                  //!< 進む距離
     float  front_rot_ = 0.0f;                   //!< モデルの前方の回転(度)
 
-    float  timer_     = 0.0f;                    //!< 回避を始めてからの時間
-    float  tilt_      = 0.0f;                    //!< 今のモデルの傾き(度。マイナスで前に倒れる)
-    bool   finished_  = false;                   //!< 起き上がり終わった
-    bool   has_base_  = false;                   //!< 倒す前のモデル行列を覚えたか
-    bool   use_animation_ = false;               //!< dodge アニメーションで飛び込む(無ければ傾けるだけ)
-    matrix base_matrix_ = matrix::identity();    //!< 倒す前のモデル行列
+    float  timer_         = 0.0f;                  //!< 回避を始めてからの時間
+    float  tilt_          = 0.0f;                  //!< 今のモデルの傾き(度。マイナスで前に倒れる)
+    bool   finished_      = false;                 //!< 起き上がり終わった
+    bool   has_base_      = false;                 //!< 倒す前のモデル行列を覚えたか
+    bool   use_animation_ = false;                 //!< dodge アニメーションで飛び込む(無ければ傾けるだけ)
+    matrix base_matrix_   = matrix::identity();    //!< 倒す前のモデル行列
 
     float dive_tilt_ = -65.0f;    //!< 飛び込んでいる時の傾き(度)
     float hop_speed_ = 45.0f;     //!< 飛び込む時の小さな跳ね(上向きの初速。単位/秒)
