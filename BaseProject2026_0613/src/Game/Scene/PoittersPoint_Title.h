@@ -42,29 +42,46 @@ public:
     void GUI() override;
 
 private:
-    //! @brief キーボードで選んでいる物
-    enum class Select
+    //! @brief タイトルの段階
+    enum class Phase
     {
-        Start,     //!< スタート
-        Option,    //!< 右上のオプションボタン
+        PressKey,    //!< ロゴと「PRESS ANY KEY」だけを表示している
+        Menu,        //!< メニューを表示している
     };
-    Select select_ = Select::Start;
+    Phase phase_ = Phase::PressKey;
 
-    OptionMenu option_menu_;         //!< オプションの画面
-    int        font_option_ = -1;    //!< オプションボタンの文字
+    //! @brief メニューの項目(上からの並び順)
+    enum Item
+    {
+        ItemStart,     //!< ゲームスタート
+        ItemOption,    //!< オプション
+        ItemBack,      //!< 「PRESS ANY KEY」に戻る
+
+        ItemCount,
+    };
+    int select_ = ItemStart;    //!< 選んでいる項目
+
+    int mouse_x_ = 0;    //!< 前のフレームのマウスの位置(動いた時だけ、マウスで項目を選ぶ)
+    int mouse_y_ = 0;
+
+    OptionMenu option_menu_;    //!< オプションの画面
 
     TitleLogo logo_;    //!< 動くロゴ
 
-    void drawStartGuide();
+    void updateMenu();
+    void decide(int item);
+
+    void drawPressKey();
+    void drawMenu();
 
     float time_ = 0.0f;    //!< タイトルが始まってからの時間(秒)
 
-    int image_back_       = -1;    //!< 背景
-    int image_space_      = -1;    //!< スペースキー
-    int image_space_down_ = -1;    //!< スペースキー(押した形)
-    int font_start_       = -1;    //!< 「でスタート！」
-    int se_cursor_        = -1;    //!< ボタンを選ぶ音
-    int se_decide_        = -1;    //!< オプションを開く音
+    int image_back_ = -1;    //!< 背景
+    int font_press_ = -1;    //!< 「PRESS ANY KEY」
+    int font_menu_  = -1;    //!< メニューの文字
+    int font_guide_ = -1;    //!< 操作の説明
+    int se_cursor_  = -1;    //!< 項目を選ぶ音
+    int se_decide_  = -1;    //!< 決定の音
 };
 
 }    // namespace PoittersPoint

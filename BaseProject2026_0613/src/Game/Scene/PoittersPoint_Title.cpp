@@ -17,16 +17,75 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
+#include <iterator>
 
 namespace PoittersPoint {
 
 namespace {
-// 右上のオプションボタン(1280x720 基準)
-constexpr float OPTION_X = 1076.0f;
-constexpr float OPTION_Y = 28.0f;
-constexpr float OPTION_W = 180.0f;
-constexpr float OPTION_H = 56.0f;
+// メニューのボタン(1280x720 基準)
+constexpr float MENU_W    = 340.0f;
+constexpr float MENU_H    = 58.0f;
+constexpr float MENU_X    = (1280.0f - MENU_W) * 0.5f;
+constexpr float MENU_Y    = 440.0f;    //!< 一番上のボタンの上端
+constexpr float MENU_STEP = 72.0f;     //!< ボタンの間隔
+
+//! メニューの文字 (PoittersPoint_Title::Item の順番)
+constexpr const char* MENU_TEXTS[] = {u8"ゲームスタート", u8"オプション", u8"もどる"};
+
+float GetMenuY(int item)
+{
+    return MENU_Y + MENU_STEP * static_cast<float>(item);
+}
+
+//! @brief 何かのキーを押した瞬間か (左クリック・右クリックも含む)
+bool IsAnyKeyDown()
+{
+    // デバッグ用の画面(ImGui)の操作では反応しない
+    if((IsMouseOn(MOUSE_INPUT_LEFT) || IsMouseOn(MOUSE_INPUT_RIGHT)) && !ImGui::GetIO().WantCaptureMouse)
+        return true;
+
+    for(int key = 0; key < 256; ++key) {
+        switch(key) {
+        // ゲームの終了・ウィンドウの切り替え・文字入力の切り替えなど、別の役割があるキーは除く
+        case KEY_INPUT_ESCAPE:
+        case KEY_INPUT_LWIN:
+        case KEY_INPUT_RWIN:
+        case KEY_INPUT_LALT:
+        case KEY_INPUT_RALT:
+        case KEY_INPUT_LCONTROL:
+        case KEY_INPUT_RCONTROL:
+        case KEY_INPUT_LSHIFT:
+        case KEY_INPUT_RSHIFT:
+        case KEY_INPUT_SYSRQ:
+        case KEY_INPUT_CAPSLOCK:
+        case KEY_INPUT_NUMLOCK:
+        case KEY_INPUT_SCROLL:
+        case KEY_INPUT_KANA:
+        case KEY_INPUT_KANJI:
+        case KEY_INPUT_CONVERT:
+        case KEY_INPUT_NOCONVERT:
+        // F1〜F12 はデバッグ用
+        case KEY_INPUT_F1:
+        case KEY_INPUT_F2:
+        case KEY_INPUT_F3:
+        case KEY_INPUT_F4:
+        case KEY_INPUT_F5:
+        case KEY_INPUT_F6:
+        case KEY_INPUT_F7:
+        case KEY_INPUT_F8:
+        case KEY_INPUT_F9:
+        case KEY_INPUT_F10:
+        case KEY_INPUT_F11:
+        case KEY_INPUT_F12:
+            continue;
+        default:
+            break;
+        }
+        if(Input::IsKeyDown(key))
+            return true;
+    }
+    return false;
+}
 }    // namespace
 
 //! @brief 初期化
@@ -35,10 +94,10 @@ bool PoittersPoint_Title::Init()
 {
     time_ = 0.0f;
 
-    image_back_       = LoadGraph("data/Game/Image/c_b_.png");
-    image_space_      = LoadGraph("data/Game/Image/Key/Key_Space.png");
-    image_space_down_ = LoadGraph("data/Game/Image/Key/Key_Space_Down.png");
-    font_start_       = CreateUtf8Font(static_cast<int>(UI::Size(40)), 9, 4);
+    image_back_ = LoadGraph("data/Game/Image/c_b_.png");
+    font_press_ = CreateUtf8Font(static_cast<int>(UI::Size(40)), 9, 4);
+    font_menu_  = CreateUtf8Font(static_cast<int>(UI::Size(28)), 7, 0);
+    font_guide_ = CreateUtf8Font(static_cast<int>(UI::Size(18)), 5, 2);
 
     se_cursor_ = LoadSoundMem("data/Game/SE/CharacterSelect/Cursor.mp3");
     se_decide_ = LoadSoundMem("data/Game/SE/CharacterSelect/Decision.mp3");
@@ -46,8 +105,11 @@ bool PoittersPoint_Title::Init()
     logo_.Init();
 
     option_menu_.Init();
-    font_option_ = CreateUtf8Font(static_cast<int>(UI::Size(26)), 7, 0);
-    select_      = Select::Start;
+
+    phase_   = Phase::PressKey;
+    select_  = ItemStart;
+    mouse_x_ = GetMouseX();
+    mouse_y_ = GetMouseY();
 
     return __super::Init();
 }
@@ -70,68 +132,109 @@ void PoittersPoint_Title::Update()
         return;
     }
 
-    const Select before = select_;
-
-    // 上・右キーでオプションボタン、下・左キーでスタートを選ぶ
-    if(Input::IsKeyDown(KEY_INPUT_W) || Input::IsKeyDown(KEY_INPUT_UP) || Input::IsKeyDown(KEY_INPUT_D) || Input::IsKeyDown(KEY_INPUT_RIGHT))
-        select_ = Select::Option;
-    if(Input::IsKeyDown(KEY_INPUT_S) || Input::IsKeyDown(KEY_INPUT_DOWN) || Input::IsKeyDown(KEY_INPUT_A) || Input::IsKeyDown(KEY_INPUT_LEFT))
-        select_ = Select::Start;
-    if(select_ != before)
-        PlaySoundMem(se_cursor_, DX_PLAYTYPE_BACK);
-
-    const bool decide = Input::IsKeyDown(KEY_INPUT_SPACE);
-    const bool click  = IsMouseOn(MOUSE_INPUT_LEFT) && UI::IsMouseIn(OPTION_X, OPTION_Y, OPTION_W, OPTION_H);
-
-    if(click || (decide && select_ == Select::Option)) {
-        // 閉じた後はそのまま SPACE で始められるように、選択をスタートに戻しておく
-        select_ = Select::Start;
-        PlaySoundMem(se_decide_, DX_PLAYTYPE_BACK);
-        option_menu_.Open();
+    if(phase_ == Phase::Menu) {
+        updateMenu();
         return;
     }
 
-    // 次のシーンで使う物を読み込んでから、キャラクターセレクトへ進む
-    // (スタートの音は、シーンが変わっても途切れないようにローディング側で鳴らす)
-    if(decide)
+    // 「PRESS ANY KEY」が出るまで(ロゴの演出中)は反応しない
+    if(logo_.IsIntroEnd() && IsAnyKeyDown()) {
+        phase_  = Phase::Menu;
+        select_ = ItemStart;
+        PlaySoundMem(se_decide_, DX_PLAYTYPE_BACK);
+    }
+}
+
+//! @brief メニューの操作
+void PoittersPoint_Title::updateMenu()
+{
+    // 右クリックは、どこで押しても「もどる」になる(デバッグ用の画面の上は除く)
+    if(IsMouseOn(MOUSE_INPUT_RIGHT) && !ImGui::GetIO().WantCaptureMouse) {
+        decide(ItemBack);
+        return;
+    }
+
+    const int before = select_;
+
+    if(Input::IsKeyDown(KEY_INPUT_W) || Input::IsKeyDown(KEY_INPUT_UP))
+        select_ = (select_ + ItemCount - 1) % ItemCount;
+    if(Input::IsKeyDown(KEY_INPUT_S) || Input::IsKeyDown(KEY_INPUT_DOWN))
+        select_ = (select_ + 1) % ItemCount;
+
+    // マウスは動いた時だけ選ぶ(置いたままのマウスが、キーボードの操作を邪魔しないように)
+    const bool is_moved = GetMouseX() != mouse_x_ || GetMouseY() != mouse_y_;
+    mouse_x_            = GetMouseX();
+    mouse_y_            = GetMouseY();
+
+    bool is_clicked = false;
+    for(int item = 0; item < ItemCount; ++item) {
+        if(!UI::IsMouseIn(MENU_X, GetMenuY(item), MENU_W, MENU_H))
+            continue;
+
+        is_clicked = IsMouseOn(MOUSE_INPUT_LEFT);
+        if(is_moved || is_clicked)
+            select_ = item;
+    }
+
+    if(is_clicked || Input::IsKeyDown(KEY_INPUT_SPACE) || Input::IsKeyDown(KEY_INPUT_RETURN))
+        decide(select_);
+    else if(select_ != before)
+        PlaySoundMem(se_cursor_, DX_PLAYTYPE_BACK);
+}
+
+//! @brief メニューの項目を決定する
+void PoittersPoint_Title::decide(int item)
+{
+    switch(item) {
+    case ItemStart:
+        // 次のシーンで使う物を読み込んでから、キャラクターセレクトへ進む
+        // (スタートの音は、シーンが変わっても途切れないようにローディング側で鳴らす)
         Scene::Change(Scene::GetScene<PoittersPoint_Loading>());
+        break;
+    case ItemOption:
+        PlaySoundMem(se_decide_, DX_PLAYTYPE_BACK);
+        option_menu_.Open();
+        break;
+    case ItemBack:
+        PlaySoundMem(se_cursor_, DX_PLAYTYPE_BACK);
+        phase_ = Phase::PressKey;
+        break;
+    default:
+        break;
+    }
 }
 
 //===========================================================================
 // 描画
 //===========================================================================
-//! @brief 「[Space] でスタート！」
-void PoittersPoint_Title::drawStartGuide()
+//! @brief 「PRESS ANY KEY」(ゆっくり点滅する)
+void PoittersPoint_Title::drawPressKey()
 {
     if(!logo_.IsIntroEnd())
         return;
 
-    // オプションボタンを選んでいる間は、薄くして動かさない
-    const bool  is_selected = select_ == Select::Start;
-    const bool  is_down     = is_selected && fmodf(time_, 1.0f) < 0.35f;
-    const int   image       = is_down ? image_space_down_ : image_space_;
-    const float y           = 585.0f;
-
-    int image_w = 1;
-    int image_h = 1;
-    GetGraphSize(image, &image_w, &image_h);
-    const float key_h = 58.0f;
-    const float key_w = key_h * static_cast<float>(image_w) / static_cast<float>(image_h);
-
-    // キーの画像と文字を合わせて中央に置く
-    const char* text   = u8"でスタート！";
-    const float text_w = static_cast<float>(GetDrawStringWidthToHandle(text, static_cast<int>(strlen(text)), font_start_)) / UI::X(1.0f);
-    const float gap    = 16.0f;
-    const float all_w  = key_w + gap + text_w;
-    const float left   = 640.0f - all_w * 0.5f;
-
-    SetDrawBlendMode(DX_BLENDMODE_ALPHA, is_selected ? 150 : 90);
-    UI::DrawRoundBox(left - 34.0f, y - 46.0f, all_w + 68.0f, 92.0f, 46.0f, GetColor(15, 8, 35));
-
-    SetDrawBlendMode(DX_BLENDMODE_ALPHA, is_selected ? 255 : 110);
-    DrawExtendGraphF(UI::X(left), UI::Y(y - key_h * 0.5f), UI::X(left + key_w), UI::Y(y + key_h * 0.5f), image, TRUE);
-    UI::DrawLabel(left + key_w + gap, y, text, is_down ? GetColor(255, 225, 120) : GetColor(255, 255, 255), font_start_);
+    const float light = 0.5f + 0.5f * cosf(time_ * 3.0f);
+    SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(70.0f + 185.0f * light));
+    UI::DrawLabel(640.0f, 585.0f, u8"PRESS ANY KEY", UI::Theme::Text(), font_press_, 0.5f);
     SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
+//! @brief メニュー
+void PoittersPoint_Title::drawMenu()
+{
+    static_assert(std::size(MENU_TEXTS) == ItemCount, "MENU_TEXTS と Item の数を合わせてください");
+
+    for(int item = 0; item < ItemCount; ++item) {
+        const float y        = GetMenuY(item);
+        const bool  selected = select_ == item;
+
+        UI::DrawButton(MENU_X, y, MENU_W, MENU_H, selected);
+        if(selected)
+            UI::DrawDiamond(MENU_X + 30.0f, y + MENU_H * 0.5f, 9.0f, UI::Theme::Gold());
+        UI::DrawLabel(640.0f, y + MENU_H * 0.5f, MENU_TEXTS[item], UI::Theme::Text(), font_menu_, 0.5f);
+    }
+
+    UI::DrawLabel(640.0f, 682.0f, u8"W / S：選ぶ　　SPACE：決定　　(マウスでも操作できます)", UI::Theme::Text(), font_guide_, 0.5f);
 }
 
 void PoittersPoint_Title::LateDraw()
@@ -139,18 +242,13 @@ void PoittersPoint_Title::LateDraw()
     UI::DrawBackground(image_back_, time_, logo_.GetShakeX(), logo_.GetShakeY(), 115);
     logo_.DrawBack();
     logo_.Draw();
-    drawStartGuide();
-
-    // オプションボタン
-    {
-        const bool selected = select_ == Select::Option || (!option_menu_.IsOpen() && UI::IsMouseIn(OPTION_X, OPTION_Y, OPTION_W, OPTION_H));
-
-        UI::DrawButton(OPTION_X, OPTION_Y, OPTION_W, OPTION_H, selected);
-        UI::DrawLabel(OPTION_X + OPTION_W * 0.5f, OPTION_Y + OPTION_H * 0.5f, u8"オプション", UI::Theme::Text(), font_option_, 0.5f);
-    }
 
     if(option_menu_.IsOpen())
         option_menu_.Draw();
+    else if(phase_ == Phase::Menu)
+        drawMenu();
+    else
+        drawPressKey();
 
     // 最初は暗い所から明るくする
     const float fade = 1.0f - time_ / 0.5f;
@@ -166,7 +264,7 @@ void PoittersPoint_Title::Exit()
     option_menu_.Exit();
     logo_.Exit();
 
-    for(int* font : {&font_option_, &font_start_}) {
+    for(int* font : {&font_press_, &font_menu_, &font_guide_}) {
         if(*font != -1)
             DeleteFontToHandle(*font);
         *font = -1;
@@ -176,17 +274,16 @@ void PoittersPoint_Title::Exit()
             DeleteSoundMem(*se);
         *se = -1;
     }
-    for(int* image : {&image_back_, &image_space_, &image_space_down_}) {
-        if(*image != -1)
-            DeleteGraph(*image);
-        *image = -1;
-    }
+    if(image_back_ != -1)
+        DeleteGraph(image_back_);
+    image_back_ = -1;
 }
 
 void PoittersPoint_Title::GUI()
 {
     if(ImGui::Button(u8"演出を最初から見る")) {
-        time_ = 0.0f;
+        time_  = 0.0f;
+        phase_ = Phase::PressKey;
         logo_.Replay();
     }
 
