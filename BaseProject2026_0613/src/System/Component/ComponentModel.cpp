@@ -558,6 +558,15 @@ bool ComponentModel::IsPlaying()
     return false;
 }
 
+bool ComponentModel::HasAnimation(std::string_view name) const
+{
+    for(const auto& desc : animations_desc_) {
+        if(desc.name_ == name)
+            return true;
+    }
+    return false;
+}
+
 bool ComponentModel::IsExPlaying(std::string_view node)
 {
     if(animation_modifier_.contains(node.data()))

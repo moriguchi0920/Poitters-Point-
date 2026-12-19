@@ -37,8 +37,18 @@ public:
     void SetEliminated() { is_eliminated_ = true; }
 
 private:
-    //! @brief モデルを倒す角度(度)を設定する
+    //! @brief モデルを倒す角度(度)を設定する(倒れるアニメーションが無いモデル用)
     void ApplyTilt(float degree);
+
+    //! @brief アニメーションでの倒れ方・起き上がり(down / getup が登録されているモデル)
+    void UpdateAnimation(ComponentModel* model, bool want_getup);
+
+    //! @brief アニメーションの段階
+    enum class AnimPhase
+    {
+        Falling,    //!< 倒れていく〜倒れたまま
+        GettingUp,  //!< 起き上がり中
+    };
 
     bool   is_held_       = false;
     bool   is_eliminated_ = false;    //!< 脱落して起き上がらない
@@ -48,11 +58,16 @@ private:
     float  lying_time_    = 0.0f;    //!< 着地して倒れている時間
     float  tilt_          = 0.0f;    //!< 現在のモデルの傾き(度)
     bool   has_base_      = false;
+    bool   use_animation_ = false;    //!< down / getup のアニメーションで倒れる(無ければ傾けるだけ)
+    AnimPhase anim_phase_ = AnimPhase::Falling;
     matrix base_matrix_   = matrix::identity();    //!< 倒す前のモデル行列
 
     float down_time_    = 1.2f;      //!< 着地後に倒れている時間
     float tilt_speed_   = 450.0f;    //!< 倒れる/起き上がる速さ(度/秒)
     float max_air_time_ = 3.0f;      //!< 着地しなくてもこの時間で倒れ扱いにする(安全策)
+
+    //! @brief down アニメーションで「倒れ終わった」所(30fps のフレーム)。もう一度当たった時はここから再生する
+    static constexpr float DOWN_LYING_FRAME = 13.0f;
 
     //--------------------------------------------------------------------
     //! @name Cereal処理

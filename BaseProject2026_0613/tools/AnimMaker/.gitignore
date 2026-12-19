@@ -1,0 +1,6 @@
+out/
+
+dxtool/*.exe
+dxtool/*.obj
+dxtool/build.log
+__pycache__/

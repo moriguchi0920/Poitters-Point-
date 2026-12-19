@@ -22,9 +22,16 @@ void ComponentStateDown::Update()
 
     // AddComponent直後は Init が翌フレームになるため、初回 Update で元の姿勢を覚える
     if(!has_base_ && model) {
-        base_matrix_ = model->GetMatrix();
-        has_base_    = true;
-        model->PlayAnimationNoSame("idle", true);
+        base_matrix_   = model->GetMatrix();
+        has_base_      = true;
+        use_animation_ = model->HasAnimation("down") && model->HasAnimation("getup");
+        if(use_animation_) {
+            model->PlayAnimation("down", false, 0.08f);    // 吹き飛んで仰向けに倒れる
+            anim_phase_ = AnimPhase::Falling;
+        }
+        else {
+            model->PlayAnimationNoSame("idle", true);
+        }
     }
 
     if(mover)
@@ -55,6 +62,11 @@ void ComponentStateDown::Update()
             target_tilt = 0.0f;    // 起き上がる(脱落したら起き上がらない)
     }
 
+    if(use_animation_) {
+        UpdateAnimation(model.get(), target_tilt <= 0.0f);
+        return;
+    }
+
     // 傾きを目標へ近づける
     const float step = tilt_speed_ * dt;
     if(tilt_ < target_tilt)
@@ -70,10 +82,35 @@ void ComponentStateDown::Update()
     }
 }
 
+void ComponentStateDown::UpdateAnimation(ComponentModel* model, bool want_getup)
+{
+    if(!model)
+        return;
+
+    if(anim_phase_ == AnimPhase::Falling) {
+        if(want_getup) {
+            model->PlayAnimation("getup", false, 0.1f);
+            anim_phase_ = AnimPhase::GettingUp;
+        }
+        return;
+    }
+
+    // 起き上がり中に掴まれた・もう一度倒れることになった：倒れた姿勢へ戻す
+    if(!want_getup) {
+        model->PlayAnimation("down", false, 0.15f, DOWN_LYING_FRAME);
+        anim_phase_ = AnimPhase::Falling;
+        return;
+    }
+
+    // 起き上がりのアニメーションが終わったら終了
+    if(model->GetPlayAnimationName() == "getup" && !model->IsPlaying())
+        finished_ = true;
+}
+
 void ComponentStateDown::Exit()
 {
     // モデルの姿勢と操作を元に戻す
-    if(has_base_) {
+    if(has_base_ && !use_animation_) {
         if(auto model = GetOwner()->GetComponent<ComponentModel>())
             model->SetMatrix(base_matrix_);
     }
@@ -89,6 +126,13 @@ void ComponentStateDown::Restart()
     landed_     = false;
     air_time_   = 0.0f;
     lying_time_ = 0.0f;
+
+    // 起き上がっている途中でまた吹き飛んだ：もう一度倒れる
+    if(use_animation_ && anim_phase_ == AnimPhase::GettingUp) {
+        if(auto model = GetOwner()->GetComponent<ComponentModel>())
+            model->PlayAnimation("down", false, 0.08f);
+        anim_phase_ = AnimPhase::Falling;
+    }
 }
 
 void ComponentStateDown::RecoverSoon()

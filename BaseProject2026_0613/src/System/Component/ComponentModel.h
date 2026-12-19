@@ -103,6 +103,10 @@ public:
     //! @param start_time スタートする位置(デフォルト:0.0)
     void PlayAnimationEx(std::string_view name, std::string_view node, bool loop = false, float blend_time = 0.2f, float start_time = 0.0f);
 
+    //! @brief その名前のアニメーションが登録されているか
+    //! @details 無い名前を PlayAnimation すると再生中のアニメーションも外れて基本姿勢になるため、再生前に確かめる時に使う
+    bool HasAnimation(std::string_view name) const;
+
     //! @brief アニメーション中かどうか
     //! @retval true : アニメーション中
     bool IsPlaying();
