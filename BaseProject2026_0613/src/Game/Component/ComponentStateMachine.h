@@ -13,6 +13,7 @@ USING_PTR(ComponentStateMachine);
 
 class ComponentStateThrow;
 class ComponentStateDodge;
+class ComponentSpecial;
 
 class ComponentStateMachine : public Component
 {
@@ -81,7 +82,7 @@ public:
     //! @brief 投げられる状態か(手に持ち終わっている)
     bool CanThrow() const { return can_throw_ && IsHolding(); }
 
-    //! @brief モーション中(持ち上げ/投げ/ジャンプ/回避/ダウン)か、何かを持っている
+    //! @brief モーション中(持ち上げ/投げ/ジャンプ/回避/ダウン/必殺技)か、何かを持っている
     bool IsBusy() const;
     //@}
 
@@ -106,15 +107,35 @@ public:
     //@}
 
     //------------------------------------------------------------------
-    //! @name 必殺技 (ゲージは ComponentMagicPoint)
+    //! @name 必殺技 (プレイヤー・CPU 共通の入口)
+    //! ゲージは ComponentMagicPoint、技の中身は ComponentSpecial を継承したコンポーネント(ToDo B2)。
+    //! 流れは ComponentSpecial.h の説明を参照
     //------------------------------------------------------------------
     //@{
     //! @brief 必殺ゲージが満タンか
     bool IsSpecialReady() const;
 
-    //! @brief 必殺技を発動する
-    //! @return 発動したか。**必殺技の中身はまだ無いため、今は常に false(ゲージも減らない)**。中身は ToDo の B2 で作る
+    //! @brief 必殺技のコンポーネント(付いていなければ nullptr)
+    ComponentSpecial* GetSpecial() const;
+
+    //! @brief 今 StartSpecial すれば発動できるか
+    //! @details ゲージ満タン・技が付いている・ダウン中でない・他のモーション中でない・
+    //!          物を持っていない(技が持ったまま使えるなら可)・技ごとの条件(CanActivate)
+    bool CanStartSpecial() const;
+
+    //! @brief 必殺技を発動する。発動したらゲージを 0 に戻す
+    //! @return 発動したか (技のコンポーネントがまだ無いキャラクターは常に false)
     bool StartSpecial();
+
+    //! @brief 必殺技のモーション中か
+    bool IsSpecialPerforming() const;
+
+    //! @brief 必殺技のモーションが終わったか
+    //! @retval true 発動した技のモーションが終わった(終わった後に1回だけ true を返す。FinishGrab と同じ使い方)
+    bool FinishSpecial();
+
+    //! @brief 相手が必殺技の範囲内か(CPU が使うかを決める時に使う)
+    bool IsTargetInSpecialRange(const ObjectPtr& target) const;
     //@}
 
     //------------------------------------------------------------------
@@ -141,16 +162,20 @@ protected:
     //! @brief 持っている物を落とす(持ち上げ中なら予約を取り消す)
     void DropHolding();
 
+    //! @brief 必殺技を途中でやめる(被弾・被掴みの時)
+    void CancelSpecial();
+
     //! @brief 持ち上げにかかる時間の倍率(キャラクター性能)
     float GetLiftTimeRatio() const;
 
     //! @brief 物を持つ手のボーン名(キャラクターのモデルごとに違う)
     std::string_view GetHandBoneName() const;
 
-    ObjectWeakPtr grab_candidate_;            //!< 視線内の掴み候補
-    ObjectWeakPtr grabbing_object_ptr_;       //!< 持ち上げ中/持っている物
-    bool          can_throw_      = false;    //!< 手に持ち終わって投げられる
-    float         dodge_cooldown_ = 0.0f;     //!< 回避のクールダウンの残り時間(回避が終わってから減る)
+    ObjectWeakPtr grab_candidate_;             //!< 視線内の掴み候補
+    ObjectWeakPtr grabbing_object_ptr_;        //!< 持ち上げ中/持っている物
+    bool          can_throw_       = false;    //!< 手に持ち終わって投げられる
+    float         dodge_cooldown_  = 0.0f;     //!< 回避のクールダウンの残り時間(回避が終わってから減る)
+    bool          special_started_ = false;    //!< 必殺技を発動して、まだ FinishSpecial で終わりを伝えていない
 
 private:
     //--------------------------------------------------------------------

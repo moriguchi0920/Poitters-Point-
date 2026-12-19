@@ -3,6 +3,9 @@
 //! @brief  PoittersPointステージシーン
 //---------------------------------------------------------------------------
 #include "PoittersPoint_Stage.h"
+#include "Game/System/PoittersPoint_Vfx.h"
+#include "PoittersPoint_GameOver.h"
+#include "PoittersPoint_Clear.h"
 #include "PoittersPoint_GameSet.h"
 #include "Game/Object/PoittersPoint_Player.h"
 #include "Game/Object/PoittersPoint_Ground.h"
@@ -62,6 +65,9 @@ bool PoittersPoint_Stage::Init()
     tracks_.clear();    // 順位決めに使う追跡記録(前回試合の分を消す)
     timer_.SetMaxTime(MATCH_TIME);
     timer_.Init();    // 残り時間を制限時間にする
+
+    // エフェクトを先に読み込んでおく(初めて出た時に一瞬止まらないように)
+    Vfx::Preload();
 
 #if 1
     // 地面(物理の静的メッシュ + 外周の壁)
@@ -397,6 +403,9 @@ void PoittersPoint_Stage::updateJudge()
     // 決着
     last_result_ = makeResult(reason, winners);
 
+    // auto player = player_.lock();
+    // is_win_     = std::any_of(winners.begin(), winners.end(), [&](const PlayerPtr& w) { return w == player; });
+
     game_state_   = GameState::Result;
     result_timer_ = 0.0f;
     timer_.SetPause(true);
@@ -425,7 +434,7 @@ int PoittersPoint_Stage::countAlive() const
     return static_cast<int>(getStandingCharacters().size());
 }
 
-//! @brief 勝者の一覧から試合結果を作る(参加した全キャラクターの順位も決める)
+//! @brief 勝者の一覧から試合結果を作る
 MatchResult PoittersPoint_Stage::makeResult(MatchResult::Reason reason, const std::vector<PlayerPtr>& winners) const
 {
     MatchResult result;

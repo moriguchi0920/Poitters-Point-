@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include <Game/Component/ComponentStateDown.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
+#include <Game/System/PoittersPoint_Vfx.h>
 
 void ComponentStateDown::Init()
 {
@@ -21,9 +22,16 @@ void ComponentStateDown::Update()
 
     // AddComponent直後は Init が翌フレームになるため、初回 Update で元の姿勢を覚える
     if(!has_base_ && model) {
-        base_matrix_ = model->GetMatrix();
-        has_base_    = true;
-        model->PlayAnimationNoSame("idle", true);
+        base_matrix_   = model->GetMatrix();
+        has_base_      = true;
+        use_animation_ = model->HasAnimation("down") && model->HasAnimation("getup");
+        if(use_animation_) {
+            model->PlayAnimation("down", false, 0.08f);    // 吹き飛んで仰向けに倒れる
+            anim_phase_ = AnimPhase::Falling;
+        }
+        else {
+            model->PlayAnimationNoSame("idle", true);
+        }
     }
 
     if(mover)
@@ -41,11 +49,22 @@ void ComponentStateDown::Update()
         air_time_           += dt;
         const bool grounded  = mover ? mover->IsGrounded() : true;
         // 吹き飛んだ直後の接地判定は無視する
-        if((grounded && air_time_ > 0.15f) || air_time_ > max_air_time_)
+        if((grounded && air_time_ > 0.15f) || air_time_ > max_air_time_) {
+            // 地面に落ちた瞬間に土煙
+            if(!landed_ && grounded) {
+                PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::LandDust, owner->GetTranslate());
+            }
+            landed_      = true;
             lying_time_ += dt;
+        }
 
         if(lying_time_ >= down_time_ && !is_eliminated_)
             target_tilt = 0.0f;    // 起き上がる(脱落したら起き上がらない)
+    }
+
+    if(use_animation_) {
+        UpdateAnimation(model.get(), target_tilt <= 0.0f);
+        return;
     }
 
     // 傾きを目標へ近づける
@@ -56,14 +75,46 @@ void ComponentStateDown::Update()
         tilt_ = std::max(tilt_ - step, target_tilt);
     ApplyTilt(tilt_);
 
-    if(target_tilt <= 0.0f && tilt_ <= 0.0f)
+    if(target_tilt <= 0.0f && tilt_ <= 0.0f && !finished_) {
         finished_ = true;
+        // 起き上がった(この後しばらく無敵)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::Recover, owner->GetTranslate());
+    }
+}
+
+void ComponentStateDown::UpdateAnimation(ComponentModel* model, bool want_getup)
+{
+    if(!model)
+        return;
+
+    if(anim_phase_ == AnimPhase::Falling) {
+        if(want_getup) {
+            model->PlayAnimation("getup", false, 0.1f);
+            anim_phase_ = AnimPhase::GettingUp;
+        }
+        return;
+    }
+
+    // 起き上がり中に掴まれた・もう一度倒れることになった：倒れた姿勢へ戻す
+    if(!want_getup) {
+        model->PlayAnimation("down", false, 0.15f, DOWN_LYING_FRAME);
+        anim_phase_ = AnimPhase::Falling;
+        return;
+    }
+
+    // 起き上がりのアニメーションが終わったら終了
+    // (GetPlayAnimationName は再生が終わると空文字を返すため名前では判定しない。ここに来るのは getup を再生した後だけ)
+    if(!finished_ && !model->IsPlaying()) {
+        finished_ = true;
+        // 起き上がった(この後しばらく無敵)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::Recover, GetOwner()->GetTranslate());
+    }
 }
 
 void ComponentStateDown::Exit()
 {
     // モデルの姿勢と操作を元に戻す
-    if(has_base_) {
+    if(has_base_ && !use_animation_) {
         if(auto model = GetOwner()->GetComponent<ComponentModel>())
             model->SetMatrix(base_matrix_);
     }
@@ -76,8 +127,16 @@ void ComponentStateDown::Exit()
 void ComponentStateDown::Restart()
 {
     finished_   = false;
+    landed_     = false;
     air_time_   = 0.0f;
     lying_time_ = 0.0f;
+
+    // 起き上がっている途中でまた吹き飛んだ：もう一度倒れる
+    if(use_animation_ && anim_phase_ == AnimPhase::GettingUp) {
+        if(auto model = GetOwner()->GetComponent<ComponentModel>())
+            model->PlayAnimation("down", false, 0.08f);
+        anim_phase_ = AnimPhase::Falling;
+    }
 }
 
 void ComponentStateDown::RecoverSoon()

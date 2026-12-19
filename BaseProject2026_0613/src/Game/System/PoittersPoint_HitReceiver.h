@@ -19,6 +19,9 @@ public:
     //! @param knock    吹き飛ばす速度(単位/秒。補正前)
     //! @param attacker 攻撃した人(いなければ nullptr)
     virtual void TakeHit(float damage, const float3& knock, Object* attacker) = 0;
+
+    //! @brief 無敵か(無敵の間は攻撃が当たらず、掴まれもしない)
+    virtual bool IsInvincible() const { return false; }
 };
 
 }    // namespace PoittersPoint

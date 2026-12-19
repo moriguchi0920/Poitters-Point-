@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include <Game/Component/ComponentStateDodge.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
+#include <Game/System/PoittersPoint_Vfx.h>
 
 #include <algorithm>
 
@@ -37,13 +38,22 @@ void ComponentStateDodge::Update()
             // 進む方向へすぐに向ける(歩きと同じ向きの決め方)
             auto rot = quaternion::rotation_axis({0, 1, 0}, front_rot_ * DegToRad);
             model->SetRotationToVectorWithLimit(mul(direction_, rot), 360.0f);
-            model->PlayAnimationNoSame("idle", true);
+            // 飛び込み〜伏せ〜起き上がりを1本のアニメーションで(DIVE_TIME + LIE_TIME + RECOVER_TIME に合わせてある)
+            use_animation_ = model->HasAnimation("dodge");
+            if(use_animation_) {
+                model->PlayAnimation("dodge", false, 0.05f);
+            }
+            else {
+                model->PlayAnimationNoSame("idle", true);
+            }
             base_matrix_ = model->GetMatrix();
         }
         has_base_ = true;
         if(mover) {
             mover->Jump(hop_speed_);
         }
+        // 踏み切りの土煙(エフェクトの +Z を飛び込む方向へ)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::DodgeDust, owner->GetTranslate(), PoittersPoint::Vfx::YawFromDirection(direction_));
     }
 
     const float dt  = GetDeltaTime();
@@ -66,6 +76,10 @@ void ComponentStateDodge::Update()
         finished_ = true;
     }
 
+    if(use_animation_) {
+        return;    // 体の動きはアニメーションに任せる
+    }
+
     // 傾きを目標へ近づける(飛び込む時は素早く、起き上がる時は起き上がり時間で戻す)
     const float speed = (target_tilt < 0.0f) ? 900.0f : (-dive_tilt_ / RECOVER_TIME);
     const float step  = speed * dt;
@@ -81,7 +95,9 @@ void ComponentStateDodge::Update()
 void ComponentStateDodge::Exit()
 {
     // モデルの傾きを元に戻す(途中で被弾してダウンに切り替わった時も)
-    ApplyTilt(0.0f);
+    if(!use_animation_) {
+        ApplyTilt(0.0f);
+    }
     __super::Exit();
 }
 

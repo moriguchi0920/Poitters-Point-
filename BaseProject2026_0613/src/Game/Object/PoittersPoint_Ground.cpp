@@ -9,6 +9,7 @@
 #include <System/Component/ComponentModel.h>
 #include <System/Component/ComponentPhysics.h>
 #include <System/Physics/PhysicsEngine.h>
+#include <System/Graphics/Shader.h>
 
 namespace PoittersPoint {
 // namespace PoittersPoint
@@ -48,7 +49,36 @@ bool Ground::Init()
     BuildField();
     BuildWalls();
 
+    // 空と木の枝(見た目だけ)
+    BuildScenery();
+
     return true;
+}
+
+void Ground::BuildScenery()
+{
+    // 空は光を当てずにテクスチャの色のまま描く(ps_model.fx の光を当てると暗くなるため)
+    static std::shared_ptr<ShaderPs> sky_shader;
+    if(!sky_shader) {
+        sky_shader = std::make_shared<ShaderPs>("data/Shader/ps_sky.fx");
+    }
+
+    const float3 scale = GetComponent<ComponentModel>()->GetScaleAxisXYZ();
+
+    // 空(ステージ02 と同じ倍率・同じ位置で作られている)
+    auto sky = Scene::Object::Create<Object>("Sky");
+    sky->SetTranslate(GetTranslate());
+    if(auto model = sky->AddComponent<ComponentModel>("data/Sample/Stage02/01_Ruin_Sky.pmx")) {
+        model->SetScaleAxisXYZ(scale);
+        model->SetShader(nullptr, sky_shader.get());
+    }
+
+    // 木の枝(ステージを囲む大きな枝)
+    auto branch = Scene::Object::Create<Object>("Branch");
+    branch->SetTranslate(GetTranslate());
+    if(auto model = branch->AddComponent<ComponentModel>("data/Sample/Stage02/03_Ruin_Branch.pmx")) {
+        model->SetScaleAxisXYZ(scale);
+    }
 }
 
 void Ground::BuildField()

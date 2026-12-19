@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include "PoittersPoint_Slime_Explosion.h"
 #include "Game/Object/PoittersPoint_Camera.h"
+#include "Game/System/PoittersPoint_Vfx.h"
 
 #include <System/Scene.h>
 #include <System/Component/ComponentModel.h>
@@ -17,11 +18,8 @@ bool SlimeExplosion::Init()
 
     SetName("SlimeExplosion");
 
-    // 爆発3Dモデルの設定
-    auto model = AddComponent<ComponentModel>("data/Game/Models/Explosion/Explosion.mv1");
-    if(model) {
-        model->SetScaleAxisXYZ({1.0f, 1.0f, 1.0f});
-    }
+    // 見た目は Effekseer のエフェクト(VFX_PP_SlimeBurst)。位置は生成後に SetTranslate で決まるので、最初の Update で再生する
+    // (以前の爆発モデル data/Game/Models/Explosion/Explosion.mv1 は使わなくなった)
 
     // ★ 爆発SEの再生処理
     // DxLib標準関数の場合:
@@ -37,7 +35,12 @@ void SlimeExplosion::Update()
 {
     Super::Update();
 
-    // 一定時間経過したらエフェクトを削除
+    if(!played_) {
+        played_ = true;
+        Vfx::Play(Vfx::Id::SlimeBurst, GetTranslate());
+    }
+
+    // 一定時間経過したらオブジェクトを削除(エフェクトは別のオブジェクトなので最後まで再生される)
     lifetime_ -= GetDeltaTime();
     if(lifetime_ <= 0.0f) {
         Scene::Object::Release(SharedThis());

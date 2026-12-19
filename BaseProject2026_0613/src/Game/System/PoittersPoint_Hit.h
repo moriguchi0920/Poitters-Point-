@@ -20,11 +20,16 @@ namespace PoittersPoint {
 //! @param damage   ダメージ
 //! @param knock    吹き飛ばす速度(単位/秒)
 //! @param attacker 攻撃した人(投げた人など。いなければ nullptr)
-inline void ApplyHit(Object& target, float damage, const float3& knock, Object* attacker)
+//! @return 攻撃が当たったか(当たった時だけエフェクトを出すために使う)
+inline bool ApplyHit(Object& target, float damage, const float3& knock, Object* attacker)
 {
     if(auto receiver = dynamic_cast<IHitReceiver*>(&target)) {
+        // 無敵の相手には何も起きない(ダメージ・吹き飛び・必殺ゲージのすべて)
+        if(receiver->IsInvincible()) {
+            return false;
+        }
         receiver->TakeHit(damage, knock, attacker);
-        return;
+        return true;
     }
 
     if(auto hp = target.GetComponent<ComponentHitPoints>()) {
@@ -37,6 +42,7 @@ inline void ApplyHit(Object& target, float damage, const float3& knock, Object* 
     else if(auto mover = target.GetComponent<ComponentCharacterPhysics>()) {
         mover->Launch(knock);
     }
+    return true;
 }
 
 }    // namespace PoittersPoint

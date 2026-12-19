@@ -388,6 +388,14 @@ config_project("BaseProject", "WindowedApp")
 
 	debugdir  (build_path("."))	-- 実行開始時のカレントディレクトリ
 
+	-- 文字コード(PCの言語設定に関係なく、どこでクローンしても同じ結果になるように固定する)
+	-- ・/utf-8 は使わない: 実行時の文字列までUTF-8になり、DxLib(Shift-JIS)の日本語表示が文字化けするため
+	buildoptions {
+		"/source-charset:utf-8",	-- ソースはUTF-8として読む(BOMなしでも文字化けしない)
+		"/execution-charset:.932",	-- exeに入る文字列はShift-JIS(DxLibの既定の文字コード)
+		"/wd4828",					-- DxLibのヘッダー(Shift-JIS)のコメントで出る警告を抑制
+	}
+
 --  nuget {
 --		'AssimpCpp:5.0.1.6',	-- Assimp
 --	}
