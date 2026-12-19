@@ -175,6 +175,7 @@ void ConfirmPopup::Init()
     font_button_     = CreateUtf8Font(size(26), 9, 2);
     font_guide_      = CreateUtf8Font(size(16), 7, 2);
     font_key_        = CreateUtf8Font(size(12), 7, 0);
+    font_hint_       = CreateUtf8Font(size(21), 9, 3);    // 右上の「[BackSpace] 〇〇」の文字
 }
 
 void ConfirmPopup::Exit()
@@ -192,6 +193,7 @@ void ConfirmPopup::Exit()
     DeleteFont(font_button_);
     DeleteFont(font_guide_);
     DeleteFont(font_key_);
+    DeleteFont(font_hint_);
     state_ = State::Closed;
 }
 
@@ -533,30 +535,42 @@ float ConfirmPopup::drawBackSpaceKey(float x, float cy, float key_h, float scale
     return w;
 }
 
-void ConfirmPopup::DrawBackHint(const char* text) const
+void ConfirmPopup::DrawBackHint(const char* text, float right_base, float cy_base) const
 {
     if(IsOpen())
         return;
 
-    const float s     = LayoutScale();
-    const float key_h = 24.0f * s;
-    const float pad   = 10.0f * s;
-    const float gap   = 6.0f * s;
-    const float bs_w  = TextWidth("BackSpace", font_key_) + 14.0f * s;
-    const float tw    = TextWidth(text, font_guide_);
-    const float w     = pad + bs_w + gap + tw + pad;
-    const float right = WINDOW_W - (WINDOW_W - BASE_W * s) * 0.5f - 16.0f * s;
-    const float top   = (WINDOW_H - BASE_H * s) * 0.5f + 14.0f * s;
-    const float cy    = top + key_h * 0.5f + 6.0f * s;
+    // 基準解像度(1280x720)の座標 → 画面の座標(縦横比が違う時は中央に寄せる)
+    const float s        = LayoutScale();
+    const float offset_x = (WINDOW_W - BASE_W * s) * 0.5f;
+    const float offset_y = (WINDOW_H - BASE_H * s) * 0.5f;
 
-    // 後ろに半透明の帯(キャラクターセレクトの操作案内と同じ)
-    SetAlpha(0.55f);
-    DrawRoundRectAA(right - w, top, right, top + key_h + 12.0f * s, 12.0f * s, 12.0f * s, 12, GetColor(0, 0, 0), TRUE);
+    // 画面の端に小さく貼り付けたように見えないよう、ゆとりのある大きさにする(帯の高さ 48)
+    constexpr float KEY_SCALE = 1.3f;    // BackSpace のキーの大きさ(ポップアップの中の案内に対して)
+    const float     key_h     = 30.0f * s;
+    const float     pad       = 24.0f * s;    // 斜めの帯なので、左右は広めに空ける
+    const float     gap       = 10.0f * s;
+    const float     bs_w      = TextWidth("BackSpace", font_key_) * KEY_SCALE + 14.0f * s * KEY_SCALE;
+    const float     tw        = TextWidth(text, font_hint_);
+    const float     w         = pad + bs_w + gap + tw + pad;
+    const float     right     = offset_x + right_base * s;
+    const float     cy        = offset_y + cy_base * s;
+    const float     top       = cy - 24.0f * s;
+    const float     bot       = cy + 24.0f * s;
+    const float     slant     = 14.0f * s;
+
+    // 後ろの帯(キャラクターセレクトの操作案内と同じ: 斜めの濃い帯に、上下に金色の細い線)
+    SetAlpha(0.82f);
+    DrawQuadrangleAA(right - w + slant, top, right + slant, top, right - slant, bot, right - w - slant, bot, Dark(), TRUE);
+    ResetBlend();
+    SetAlpha(0.9f);
+    DrawLineAA(right - w + slant, top, right + slant, top, GetColor(255, 240, 120), 2.0f * s);
+    DrawLineAA(right - w - slant, bot, right - slant, bot, GetColor(255, 240, 120), 2.0f * s);
     ResetBlend();
 
     const float x = right - w + pad;
-    drawBackSpaceKey(x, cy, key_h, 1.0f, 1.0f);
-    DrawStringFToHandle(x + bs_w + gap, cy - GetFontSizeToHandle(font_guide_) * 0.5f, text, GetColor(255, 255, 255), font_guide_, Dark());
+    drawBackSpaceKey(x, cy, key_h, KEY_SCALE, 1.0f);
+    DrawStringFToHandle(x + bs_w + gap, cy - GetFontSizeToHandle(font_hint_) * 0.5f, text, GetColor(255, 255, 255), font_hint_, Dark());
 }
 
 }    // namespace PoittersPoint

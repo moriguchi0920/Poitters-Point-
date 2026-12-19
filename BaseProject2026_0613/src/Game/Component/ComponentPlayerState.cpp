@@ -9,6 +9,7 @@
 #include <Game/Component/ComponentStatePlayerJump.h>
 #include <Game/Component/ComponentGrabbable.h>
 #include <Game/Object/PoittersPoint_Player.h>
+#include <Game/System/PoittersPoint_PlayerInput.h>
 
 //===========================================================================
 // 初期化処理
@@ -40,8 +41,11 @@ void ComponentPlayerState::Update()
     auto walk  = owner->GetComponent<ComponentStateControllerWalk>();
     auto jump  = owner->GetComponent<ComponentStatePlayerJump>();
 
-    // Eキー：持っていれば投げる / 持っていなければ視線内の物を持ち上げる
-    if(Input::IsKeyDown(KEY_INPUT_E)) {
+    // 持つ・投げる(1P は E キー。枠ごとのキーは PoittersPoint_PlayerInput)
+    // 持っていれば投げる / 持っていなければ視線内の物を持ち上げる
+    const int  slot   = PoittersPoint::PlayerInput::GetSlotOf(owner);
+    const bool action = (slot >= 0) ? PoittersPoint::PlayerInput::IsActionDown(slot) : Input::IsKeyDown(KEY_INPUT_E);
+    if(action) {
         if(CanThrow()) {
             // 地上(ControllerWalk) または 空中(PlayerJump) のどちらでも投げを許可
             if(walk || jump)

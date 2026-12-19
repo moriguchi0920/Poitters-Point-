@@ -1,6 +1,7 @@
 ﻿#include <Game/Component/ComponentStateControllerWalk.h>
 #include <Game/Component/ComponentStatePlayerJump.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
+#include <Game/System/PoittersPoint_PlayerInput.h>
 
 void ComponentStateControllerWalk::Init()
 {
@@ -20,8 +21,13 @@ void ComponentStateControllerWalk::Update()
     if(auto mover = owner->GetComponent<ComponentCharacterPhysics>())
         grounded = mover->IsGrounded();
 
+    // 人間のキャラクターは自分の枠(1P〜4P)の入力だけを読む(PoittersPoint_PlayerInput)
+    // 枠が無い時(GUI から作った時など)は、今までどおりここに設定したキーで動かす
+    const int slot = PoittersPoint::PlayerInput::GetSlotOf(owner);
+
     // --- ジャンプキーが押されたらジャンプ状態へ遷移 ---
-    if(grounded && Input::IsKeyDown(key_jump_)) {
+    const bool jump_pressed = (slot >= 0) ? PoittersPoint::PlayerInput::IsJumpDown(slot) : Input::IsKeyDown(key_jump_);
+    if(grounded && jump_pressed) {
         auto jump = owner->AddComponent<ComponentStatePlayerJump>();
         jump->SetKeys(key_up_, key_down_, key_left_, key_right_, key_jump_);
         jump->SetIsHolding(is_holding_);
@@ -34,17 +40,22 @@ void ComponentStateControllerWalk::Update()
 
     // 移動方向
     float3 dir{0, 0, 0};
-    if(IsKey(key_up_))
-        dir += {0, 0, -1};
+    if(slot >= 0) {
+        dir = PoittersPoint::PlayerInput::GetMoveDir(slot);
+    }
+    else {
+        if(IsKey(key_up_))
+            dir += {0, 0, -1};
 
-    if(IsKey(key_down_))
-        dir += {0, 0, 1};
+        if(IsKey(key_down_))
+            dir += {0, 0, 1};
 
-    if(IsKey(key_right_))
-        dir += {-1, 0, 0};
+        if(IsKey(key_right_))
+            dir += {-1, 0, 0};
 
-    if(IsKey(key_left_))
-        dir += {1, 0, 0};
+        if(IsKey(key_left_))
+            dir += {1, 0, 0};
+    }
 
     direction_ = dir;
 

@@ -15,6 +15,7 @@
 #include "Game/Object/PoittersPoint_Slime.h"
 #include "Game/Object/PoittersPoint_Log.h"
 #include "Game/System/PoittersPoint_PhysicsHelper.h"
+#include "Game/System/PoittersPoint_PlayerInput.h"
 
 #include <System/Scene.h>
 #include <System/Component/Component.h>
@@ -44,6 +45,15 @@ bool PoittersPoint_Stage::Init()
     // 画面表示(体力の枠など)の画像・フォントを読み込む
     hud_.Init();
     pause_popup_.Init();
+
+    // 枠ごとの入力のデバッグ表示の文字(日本語を出すので UTF-8)
+    {
+        const float scale = std::min(WINDOW_W / 1280.0f, WINDOW_H / 720.0f);
+        font_debug_       = CreateFontToHandle("Meiryo UI", static_cast<int>(14 * scale), 4, DX_FONTTYPE_ANTIALIASING_EDGE_8X8, -1, 1);
+        if(font_debug_ != -1) {
+            SetFontCharCodeFormatToHandle(DX_CHARCODEFORMAT_UTF8, font_debug_);
+        }
+    }
 
     // 最初に1回動作する
     // ただし trueを返さなければ Initに何回も来る仕様。
@@ -106,6 +116,8 @@ bool PoittersPoint_Stage::Init()
                 createCPU(SPAWN_POSITIONS[slot], entries[slot].type_, slot);
             }
         }
+        // 人間が2人以上の時は、枠ごとの入力のデバッグ表示を最初から出す(F11 で消せる)
+        show_input_debug_ = (human_count_ >= 2);
     }
 
     //Scene::Object::Create<Player>();
@@ -189,6 +201,9 @@ bool PoittersPoint_Stage::Init()
 //! @brief 更新
 void PoittersPoint_Stage::Update()
 {
+    // 枠(1P〜4P)ごとの入力を読む(キャラクターは自分の枠の入力だけで動く)
+    PlayerInput::Update();
+
     // 中断の確認を開いている間は、試合(残り時間・HUD の演出・キャラクター・物理)を止める
     if(updatePausePopup()) {
         return;
@@ -203,7 +218,11 @@ void PoittersPoint_Stage::Update()
     //---------------------------------------------------------------
     // デバッグ操作
     //  F3 : 操作プレイヤーを倒す / F7 : CPUを追加 / F8 : CPUを1体倒す / F9 : カメラの図形・中心点表示切替
+    //  F11 : 枠ごとの入力のデバッグ表示切替
     //---------------------------------------------------------------
+    if(Input::IsKeyDown(KEY_INPUT_F11)) {
+        show_input_debug_ = !show_input_debug_;
+    }
     if(Input::IsKeyDown(KEY_INPUT_F3)) {
         defeatPlayer();
     }
@@ -470,6 +489,10 @@ std::string PoittersPoint_Stage::getCharacterLabel(const PlayerPtr& character) c
 //! @brief 終了
 void PoittersPoint_Stage::Exit()
 {
+    if(font_debug_ != -1) {
+        DeleteFontToHandle(font_debug_);
+        font_debug_ = -1;
+    }
     hud_.Exit();
     pause_popup_.Exit();
     Scene::SetGamePause(false);
@@ -525,6 +548,16 @@ void PoittersPoint_Stage::LateDraw()
     frame.result_      = &last_result_;
     frame.result_time_ = result_timer_;
     hud_.Draw(frame);
+
+    // 枠ごとの入力のデバッグ表示(F11)
+    if(show_input_debug_) {
+        const auto& entries = PoittersPoint_CharacterSelect::GetLastEntries();
+        bool        is_human[PlayerInput::SLOT_COUNT];
+        for(int i = 0; i < PlayerInput::SLOT_COUNT; ++i) {
+            is_human[i] = entries[i].is_human_;
+        }
+        PlayerInput::DrawDebug(font_debug_, is_human);
+    }
 
     // 中断の案内(右上)と確認ポップアップ(一番手前)
     if(game_state_ == GameState::Countdown || game_state_ == GameState::Playing) {

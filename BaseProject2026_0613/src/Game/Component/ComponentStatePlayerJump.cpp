@@ -6,6 +6,7 @@
 #include <Game/Component/ComponentStateControllerWalk.h>
 #include <Game/Component/ComponentCharacterPhysics.h>
 #include <Game/Object/PoittersPoint_Player.h>
+#include <Game/System/PoittersPoint_PlayerInput.h>
 
 void ComponentStatePlayerJump::Init()
 {
@@ -24,14 +25,21 @@ void ComponentStatePlayerJump::Init()
     // CPU用ジャンプは入力キーを読まず直上ジャンプする
     // (Init は AddComponent の翌フレームに走るため、押された瞬間ではなく押しっぱなしで判定する)
     if(!is_cpu_) {
-        if(IsKey(key_up_))
-            dir += {0, 0, -1};
-        if(IsKey(key_down_))
-            dir += {0, 0, 1};
-        if(IsKey(key_right_))
-            dir += {-1, 0, 0};
-        if(IsKey(key_left_))
-            dir += {1, 0, 0};
+        // 人間のキャラクターは自分の枠(1P〜4P)の入力だけを読む。枠が無い時は設定したキー
+        const int slot = PoittersPoint::PlayerInput::GetSlotOf(owner);
+        if(slot >= 0) {
+            dir = PoittersPoint::PlayerInput::GetMoveDir(slot);
+        }
+        else {
+            if(IsKey(key_up_))
+                dir += {0, 0, -1};
+            if(IsKey(key_down_))
+                dir += {0, 0, 1};
+            if(IsKey(key_right_))
+                dir += {-1, 0, 0};
+            if(IsKey(key_left_))
+                dir += {1, 0, 0};
+        }
     }
 
     // 移動キーが押されていれば方向を固定、押されていなければ(0,0,0)で直上ジャンプ

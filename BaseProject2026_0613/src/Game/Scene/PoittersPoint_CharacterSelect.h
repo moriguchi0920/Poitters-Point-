@@ -3,10 +3,13 @@
 //! @file   PoittersPoint_CharacterSelect.h
 //! @brief  PoittersPoint のキャラクターセレクトシーン
 //! @details 1P〜4P の4つの枠が横に並び、枠ごとに ↑↓ でキャラクターを切り替える。
+//!          キャラクターの最後に「ランダム」があり、選ぶと READY にしても「？」のまま。
+//!          START した時に本当のキャラクターが決まり、試合が始まって初めて分かる。
 //!          キャラクターを決めた枠は「READY!」になり(キャラクターは変えられなくなる)、
 //!          全部の枠が READY になると「START」ボタンが押せるようになる。
 //!          今は人間がキーボードの1人だけなので、2〜4 番目の枠は CPU(最初はランダム)。
-//!          CPU の枠も 1P が1つずつ決定する。決めるとカーソルが次のまだ決まっていない枠へ自動で移る。
+//!          CPU の枠も 1P が1つずつ決定する。決めてもカーソルは他の枠へ移らない(4人で遊ぶ時に、それぞれが自分の枠を決めるため)。
+//!          デバッグ用に、1〜4 キーでその枠を操作でき、F7 で選んでいる枠を 人間 ⇔ CPU に切り替えられる(1P の枠は必ず人間)。
 //!          ←→ で決めた枠に戻り、BackSpace で READY を取り消せば、またキャラクターを変えられる。
 //!          パッドで4人対戦にする時(ToDo A4)は、枠ごとにそのパッドで選んで決定し、全員の READY を待つ形にする。
 //---------------------------------------------------------------------------
@@ -65,6 +68,7 @@ private:
     enum class SelectState
     {
         SelectCharacter,     // キャラ選択中(枠ごとに決定して READY にする)
+        FocusBackButton,     // キャラクター選択の途中で「戻る」ボタンを選んでいる(1P の枠で ← / CPU3 の枠で → を押した時)
         FocusDecideButton    // 全員 READY になり、下のボタン(戻る / START)を選んでいる
     };
 
@@ -78,7 +82,7 @@ private:
     //! 枠1つ分の状態
     struct Slot
     {
-        int           chara_       = 0;        // 選んでいるキャラクター(CharacterType の番号)
+        int           chara_       = 0;        // 選んでいるキャラクター(CharacterType の番号。CharacterType::Count の時はランダム)
         bool          is_human_    = false;    // 人間が操作する枠か(false なら CPU)
         float         change_time_ = 10.0f;    // キャラクターを切り替えてからの時間(切り替え演出用)
         int           change_dir_  = 0;        // 最後に切り替えた向き(-1:↑ / +1:↓)
@@ -128,7 +132,7 @@ private:
     ConfirmPopup back_popup_;    // タイトルに戻るかの確認(BackSpace か「戻る」ボタンで開く)
 
     void openBackPopup();                                                                                          //!< タイトルに戻るかの確認を開く
-    void drawBottomButton(float x, float y, float w, float h, const char* text, bool focused, bool back) const;    //!< 下のボタンを1つ描く
+    void drawBottomButton(float x, float y, float w, float h, const char* text, bool focused, bool back, bool enabled) const;    //!< 下のボタンを1つ描く
 
     int Background_image_ = -1;    //背景
 
@@ -137,15 +141,17 @@ private:
     int se_cursor_ = -1;    // キャラ選択SE
     int se_decide_ = -1;    // 決定SE
 
-    int font_button_  = -1;    // 決定ボタンの文字
-    int font_guide_   = -1;    // 操作案内の文字
-    int font_slot_    = -1;    // 枠の上の 1P / CPU1 表示
-    int font_name_    = -1;    // キャラクター名
-    int font_tag_     = -1;    // 名前の下のタイプ表示(MAGIC など)
-    int font_info_    = -1;    // 性能・特性の説明
-    int font_special_ = -1;    // 必殺技の名前
-    int font_stamp_   = -1;    // READY! のスタンプ
-    int font_banner_  = -1;    // ALL READY! の帯
+    int font_button_   = -1;    // 決定ボタンの文字
+    int font_guide_    = -1;    // 操作案内の文字
+    int font_slot_     = -1;    // 枠の上の 1P / CPU1 表示
+    int font_name_     = -1;    // キャラクター名
+    int font_tag_      = -1;    // 名前の下のタイプ表示(MAGIC など)
+    int font_info_     = -1;    // 性能・特性の説明
+    int font_special_  = -1;    // 必殺技の名前
+    int font_stamp_    = -1;    // READY! のスタンプ
+    int font_banner_   = -1;    // ALL READY! の帯
+    int font_random_   = -1;    // ランダムの枠の真ん中の大きな「？」
+    int font_random_s_ = -1;    // ランダムの枠で昇っていく小さな「？」
 
     float time_           = 0.0f;     // 演出用の経過時間(秒)
     float all_ready_time_ = 10.0f;    // 全員 READY になってからの時間(帯の演出用)

@@ -48,9 +48,11 @@ public:
     //! @brief 描画する(開いていなければ何もしない)
     void Draw();
 
-    //! @brief 画面の右上に「[BackSpace] 〇〇」の小さな案内を出す(ポップアップを開くキーを知らせる)
-    //! @param text 案内の文字(例: 中断)
-    void DrawBackHint(const char* text) const;
+    //! @brief 画面の右上に「[BackSpace] 〇〇」の案内を出す(ポップアップを開くキーを知らせる)
+    //! @param text       案内の文字(例: 中断)
+    //! @param right_base 帯の右端の位置(基準解像度 1280x720 の座標。省略すると画面の右端から 30)
+    //! @param cy_base    帯の縦の真ん中(基準解像度の座標)
+    void DrawBackHint(const char* text, float right_base = 1250.0f, float cy_base = 38.0f) const;
 
 private:
     enum class State
@@ -91,6 +93,7 @@ private:
     int font_button_  = -1;
     int font_guide_   = -1;
     int font_key_     = -1;
+    int font_hint_    = -1;    //!< 右上の「[BackSpace] 〇〇」の文字
 };
 
 }    // namespace PoittersPoint
