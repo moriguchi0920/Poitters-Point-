@@ -6,6 +6,7 @@
 #include "Game/System/PoittersPoint_Vfx.h"
 #include "PoittersPoint_GameOver.h"
 #include "PoittersPoint_Clear.h"
+#include "PoittersPoint_GameSet.h"
 #include "Game/Object/PoittersPoint_Player.h"
 #include "Game/Object/PoittersPoint_Ground.h"
 #include "Game/Object/PoittersPoint_Camera.h"
@@ -55,13 +56,13 @@ bool PoittersPoint_Stage::Init()
     // ※タイトル → キャラセレ → ステージ と2周目以降に来た時のため、ここで必ず戻す
     //---------------------------------------------------------------
     game_state_   = GameState::Countdown;    // 3, 2, 1, GO! から始める
-    is_win_       = false;
     result_timer_ = 0.0f;
     countdown_    = COUNTDOWN_TIME;
     play_time_    = 0.0f;
     cpu_count_    = 0;
     last_standing_.clear();
     last_result_ = {};
+    tracks_.clear();    // 順位決めに使う追跡記録(前回試合の分を消す)
     timer_.SetMaxTime(MATCH_TIME);
     timer_.Init();    // 残り時間を制限時間にする
 
@@ -241,12 +242,7 @@ void PoittersPoint_Stage::Update()
         // 倒れる演出や勝敗の表示を見せてからシーンを切り替える
         result_timer_ += GetDeltaTime();
         if(RESULT_WAIT_TIME <= result_timer_) {
-            if(is_win_) {
-                Scene::Change(Scene::GetScene<PoittersPoint_Clear>());
-            }
-            else {
-                Scene::Change(Scene::GetScene<PoittersPoint_GameOver>());
-            }
+            Scene::Change(Scene::GetScene<PoittersPoint_GameSet>());
             game_state_ = GameState::Finished;    // シーン切り替えの要求は1回だけ
         }
         break;
@@ -361,6 +357,9 @@ void PoittersPoint_Stage::updateJudge()
 {
     auto standing = getStandingCharacters();
 
+    // 順位決めに使う記録を、今戦えているキャラクター分更新する(倒れた後の記録はそのまま残す)
+    updateResultTracks(standing);
+
     std::vector<PlayerPtr> winners;
     MatchResult::Reason    reason = MatchResult::Reason::LastOne;
 
@@ -404,8 +403,8 @@ void PoittersPoint_Stage::updateJudge()
     // 決着
     last_result_ = makeResult(reason, winners);
 
-    auto player = player_.lock();
-    is_win_     = std::any_of(winners.begin(), winners.end(), [&](const PlayerPtr& w) { return w == player; });
+    // auto player = player_.lock();
+    // is_win_     = std::any_of(winners.begin(), winners.end(), [&](const PlayerPtr& w) { return w == player; });
 
     game_state_   = GameState::Result;
     result_timer_ = 0.0f;
@@ -448,7 +447,103 @@ MatchResult PoittersPoint_Stage::makeResult(MatchResult::Reason reason, const st
         winner.is_human_ = (character == player_.lock());
         result.winners_.push_back(winner);
     }
+
+    // 枠の番号の組み替えなど、記録に残らなかった勝者は結果から補う
+    auto ordered = tracks_;
+    for(const auto& winner : result.winners_) {
+        bool recorded = false;
+        for(const auto& track : ordered) {
+            if(track.slot_ == winner.slot_) {
+                recorded = true;
+                break;
+            }
+        }
+        if(!recorded) {
+            ResultTrack track;
+            track.label_    = winner.label_;
+            track.slot_     = winner.slot_;
+            track.type_     = winner.type_;
+            track.is_human_ = winner.is_human_;
+            track.survive_  = play_time_;
+            ordered.push_back(track);
+        }
+    }
+
+    // 順位を決める並び: 勝者を先頭に、その後は 戦えていた時間 → 残り体力 → 枠の番号
+    auto is_winner_slot = [&result](int slot) {
+        for(const auto& winner : result.winners_) {
+            if(winner.slot_ == slot) {
+                return true;
+            }
+        }
+        return false;
+    };
+    std::stable_sort(ordered.begin(), ordered.end(), [&](const ResultTrack& a, const ResultTrack& b) {
+        const bool win_a = is_winner_slot(a.slot_);
+        const bool win_b = is_winner_slot(b.slot_);
+        if(win_a != win_b)
+            return win_a;    // 勝者は何人来ても先頭(同列1位)
+        if(a.survive_ != b.survive_)
+            return a.survive_ > b.survive_;    // 最後まで戦えた人が上
+        if(a.hp_ != b.hp_)
+            return a.hp_ > b.hp_;    // 時間切れでまだ戦えていた人の並び
+        return a.slot_ < b.slot_;
+    });
+
+    // 並んだ位置をそのまま順位にする(先頭の k 人が同列1位なら、次は k+1 位)
+    for(size_t i = 0; i < ordered.size(); ++i) {
+        MatchResult::Participant participant;
+        participant.label_    = ordered[i].label_;
+        participant.slot_     = ordered[i].slot_;
+        participant.type_     = ordered[i].type_;
+        participant.is_human_ = ordered[i].is_human_;
+        participant.survive_  = ordered[i].survive_;
+        participant.rank_     = is_winner_slot(ordered[i].slot_) ? 1 : static_cast<int>(i) + 1;
+        result.participants_.push_back(participant);
+    }
     return result;
+}
+
+//! @brief 参加したキャラクターの順位に使う記録を、今戦えているキャラクター分更新する
+void PoittersPoint_Stage::updateResultTracks(const std::vector<PlayerPtr>& standing)
+{
+    for(auto& character : standing) {
+        const int slot = character->GetSlot();
+        if(slot < 0) {
+            continue;    // 枠が割り当てられていないキャラクターは結果に載せない
+        }
+
+        // 表示と同じ整数のHPで比べる(時間切れの時に見た目と同じHPなら同点として扱う)
+        auto      hp       = character->GetComponent<ComponentHitPoints>();
+        const int hp_value = hp ? static_cast<int>(ceilf(hp->GetHitPoints())) : 0;
+
+        bool recorded = false;
+        for(auto& track : tracks_) {
+            if(track.slot_ != slot) {
+                continue;
+            }
+            track.label_    = character->GetLabel();
+            track.type_     = character->GetCharacterType();
+            track.is_human_ = character->IsHuman();
+            track.survive_  = play_time_;    // 今も戦えている = ここまで生き残った
+            track.hp_       = hp_value;
+            recorded        = true;
+            break;
+        }
+        if(!recorded) {
+            ResultTrack track;
+            track.label_    = character->GetLabel();
+            track.slot_     = slot;
+            track.type_     = character->GetCharacterType();
+            track.is_human_ = character->IsHuman();
+            track.survive_  = play_time_;
+            track.hp_       = hp_value;
+            tracks_.push_back(track);
+        }
+    }
+
+    // 枠の番号順に保つ(表示の並び・比較を見やすくする)
+    std::sort(tracks_.begin(), tracks_.end(), [](const ResultTrack& a, const ResultTrack& b) { return a.slot_ < b.slot_; });
 }
 
 //! @brief キャラクターの表示名

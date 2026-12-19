@@ -327,8 +327,7 @@ void AnimationModifier::update(f32 dt)
     else {
         // 上書き用のアニメーション再生はブレンドレートはすべて0.0fにしてから部分設定する
         for(u32 i = 0; i < std::size(contexts_); ++i) {
-            auto& c     = contexts_[i];
-            float ratio = c.blend_ratio_;
+            auto& c = contexts_[i];
 
             if(c.animation_attach_index_ == -1)
                 continue;
@@ -355,8 +354,7 @@ void AnimationModifier::update(f32 dt)
     }
 
     for(u32 i = 0; i < std::size(contexts_); ++i) {
-        auto& c     = contexts_[i];
-        float ratio = c.blend_ratio_;
+        auto& c = contexts_[i];
 
         if(c.animation_attach_index_ == -1)
             continue;

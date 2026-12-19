@@ -29,10 +29,11 @@ if not defined MSBUILD_PATH (
 )
 
 :: ビルド実行 (BaseProject.slnx または BaseProject.sln)
+:: PreferredToolArchitecture=x64: 32bit cl.exe(2GB上限)では巨大なPCH/内部ヒープで作成に失敗するため64bitツールを強制する
 if exist ".build\BaseProject.slnx" (
-    %MSBUILD_PATH% ".build\BaseProject.slnx" /p:Configuration=%CONFIG% /p:Platform=x64 -m
+    %MSBUILD_PATH% ".build\BaseProject.slnx" /p:Configuration=%CONFIG% /p:Platform=x64 /p:PreferredToolArchitecture=x64 -m
 ) else if exist ".build\BaseProject.sln" (
-    %MSBUILD_PATH% ".build\BaseProject.sln" /p:Configuration=%CONFIG% /p:Platform=x64 -m
+    %MSBUILD_PATH% ".build\BaseProject.sln" /p:Configuration=%CONFIG% /p:Platform=x64 /p:PreferredToolArchitecture=x64 -m
 ) else (
     echo Error: Solution file not found in .build directory.
     exit /b 1

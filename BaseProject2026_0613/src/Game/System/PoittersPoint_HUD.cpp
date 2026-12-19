@@ -981,11 +981,6 @@ void HUD::drawResult(const Frame& frame)
         const float    in    = std::min((t - 0.2f) / 0.2f, 1.0f);
         const float    scale = 1.0f + 1.2f * (1.0f - in) * (1.0f - in);
         drawTextCenter(px(640.0f), cy - px(14.0f), text.c_str(), color, font_banner_, scale, GetColor(255, 255, 255));
-
-        // 操作プレイヤーの勝ち負け(人間が1人の間の仮表示。ゲームセット画面 A11 で見直す)
-        const bool human_win = std::any_of(result.winners_.begin(), result.winners_.end(), [](const MatchResult::Winner& w) { return w.is_human_; });
-        drawTextCenter(
-            px(640.0f), cy + px(54.0f), human_win ? "YOU WIN!" : "YOU LOSE...", human_win ? gold : GetColor(140, 170, 255), font_sub_, 1.0f, GetColor(0, 0, 0));
     }
 }
 
