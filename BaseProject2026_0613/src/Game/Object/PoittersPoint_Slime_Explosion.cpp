@@ -37,7 +37,7 @@ void SlimeExplosion::Update()
 
     if(!played_) {
         played_ = true;
-        Vfx::Play(Vfx::Id::SlimeBurst, GetTranslate());
+        Vfx::Play(Vfx::Id::SlimeBurst, GetTranslate(), 0.0f, effect_scale_);
     }
 
     // 一定時間経過したらオブジェクトを削除(エフェクトは別のオブジェクトなので最後まで再生される)

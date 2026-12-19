@@ -61,6 +61,9 @@ public:
     void  SetThrowSpeedScale(float scale) { throw_speed_scale_ = scale; }
     float GetThrowSpeedScale() const { return throw_speed_scale_; }
 
+    //! @brief 持っている間、手の位置から真上へずらす量(大きい物に持ち主の頭がめり込まないようにする)
+    void SetHoldLift(float height) { hold_lift_ = height; }
+
     //! @brief 投げた時に進行方向へ転がる回転を与える量(0:なし 1:地面を転がる回転と同じ)
     //! @param radius 転がる半径(物理形状の半径)
     void SetRollSpin(float spin, float radius)
@@ -142,6 +145,9 @@ private:
     //! @brief 置き物として扱うか(キャラクター以外)
     bool IsProp() const;
 
+    //! @brief 持っている物を、手の位置から真上へ hold_lift_ だけずらす
+    void UpdateHoldOffset();
+
     //! @brief 手のボーン行列から、物理ボディを置くべき行列を求める(見た目と当たり判定を一致させる)
     matrix CalcHeldBodyMatrix() const;
 
@@ -171,6 +177,7 @@ private:
     float knockback_power_      = 120.0f;    //!< 当たった相手を吹き飛ばす水平速度
     float knockback_up_         = 70.0f;     //!< 当たった相手を浮かせる上向き速度
     float throw_speed_scale_    = 1.0f;      //!< 投げる速さの倍率
+    float hold_lift_            = 0.0f;      //!< 持っている間、手の位置から真上へずらす量
     float roll_spin_            = 0.0f;      //!< 投げた時の転がり回転の量
     float roll_radius_          = 1.0f;      //!< 転がる半径
     bool  align_roll_axis_      = false;     //!< 投げる時に円柱軸を進行方向と直交させる

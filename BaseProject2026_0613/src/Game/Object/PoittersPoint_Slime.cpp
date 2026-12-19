@@ -17,12 +17,51 @@
 
 namespace PoittersPoint {
 
+namespace {
+
+//! 大きさごとの性能
+struct SlimeParam
+{
+    const char* name;                //!< オブジェクト名
+    float       model_scale;         //!< モデルの大きさの倍率(当たり判定も合わせて変わる)
+    float       lift_time;           //!< 持ち上げ時間(秒)
+    float       damage;              //!< ダメージ(直撃と爆発で共通。直撃で倒れた相手は無敵になり、爆発は重ねて当たらないため)
+    float       throw_speed;         //!< 投げる速さの倍率
+    float       hold_lift;           //!< 持つ時に手の位置から上へずらす量(頭がめり込まないように)
+    float       explosion_radius;    //!< 爆発範囲
+    float       explosion_power;     //!< 爆風で吹き飛ばす強さ
+    float       effect_scale;        //!< 爆発エフェクトの大きさの倍率
+};
+
+constexpr SlimeParam SLIME_SMALL = {"Slime", 1.0f, 1.0f, 40.0f, 1.0f, 0.0f, 30.0f, 180.0f, 1.0f};
+constexpr SlimeParam SLIME_LARGE = {"SlimeLarge", 1.5f, 1.4f, 50.0f, 0.85f, 5.0f, 45.0f, 220.0f, 1.5f};
+
+const SlimeParam& GetSlimeParam(ItemSize size)
+{
+    return size == ItemSize::Large ? SLIME_LARGE : SLIME_SMALL;
+}
+
+}    // namespace
+
+SlimePtr Slime::Spawn(ItemSize size)
+{
+    auto slime   = Scene::Object::CreateDelayInitialize<Slime>();
+    slime->size_ = size;
+    slime->Init();
+    return slime;
+}
+
 bool Slime::Init()
 {
     if(!Super::Init())
         return false;
 
-    SetName("Slime");
+    const SlimeParam& param = GetSlimeParam(size_);
+    SetName(param.name);
+    explosion_radius_ = param.explosion_radius;
+    explosion_damage_ = param.damage;
+    explosion_power_  = param.explosion_power;
+    effect_scale_     = param.effect_scale;
 
     // 物理ボディは作成時の位置に置かれるため、先に位置を決めておく
     SetTranslate({0.0f, 6.0f, 12.0f});
@@ -32,7 +71,7 @@ bool Slime::Init()
     // 大きさはオブジェクトではなくモデル側に持たせる
     // (ComponentModel の既定スケールは 0.1。以前はオブジェクトに 0.2 を掛けていたので合計 0.02 倍)
     auto model = AddComponent<ComponentModel>("data/Game/Models/Slime/Slime.mv1");
-    model->SetScaleAxisXYZ(model->GetScaleAxisXYZ() * 0.2f);
+    model->SetScaleAxisXYZ(model->GetScaleAxisXYZ() * 0.2f * param.model_scale);
 
     // 柔らかく弾む球(モデルの大きさに合わせる)
     auto physics = AddComponent<ComponentPhysics>();
@@ -47,8 +86,10 @@ bool Slime::Init()
 
     // 持ち上げ機能（Grabbable）
     auto grabbable = AddComponent<ComponentGrabbable>();
-    grabbable->SetLiftTime(1.0f);
-    grabbable->SetDamage(40.0f);
+    grabbable->SetLiftTime(param.lift_time);
+    grabbable->SetDamage(param.damage);
+    grabbable->SetThrowSpeedScale(param.throw_speed);
+    grabbable->SetHoldLift(param.hold_lift);
 
     // 投げられて何かに当たったら爆発する(物理コールバック中にオブジェクトを消さないよう、次の Update で爆発させる)
     grabbable->OnImpactFunc = [this](Object*) { explode_requested_ = true; };
@@ -119,8 +160,10 @@ void Slime::Explode()
     }
 
     // 爆発エフェクトの生成
-    if(auto explosion = Scene::Object::Create<SlimeExplosion>())
+    if(auto explosion = Scene::Object::Create<SlimeExplosion>()) {
         explosion->SetTranslate(my_pos);
+        explosion->SetEffectScale(effect_scale_);
+    }
 
     // スライム自身の削除
     Scene::Object::Release(SharedThis());

@@ -78,6 +78,8 @@ void ComponentGrabbable::Update()
         // 持っていた人がいなくなった
         if(holder_.expired())
             Drop();
+        else
+            UpdateHoldOffset();
         break;
 
     case State::Thrown:
@@ -324,6 +326,24 @@ void ComponentGrabbable::Hold(const ObjectPtr& holder, std::string_view bone)
     if(owner->GetComponent<ComponentAttachModel>())
         owner->RemoveComponent<ComponentAttachModel>();
     owner->AddComponent<ComponentAttachModel>()->SetAttachObject(holder, bone);
+    UpdateHoldOffset();
+}
+
+void ComponentGrabbable::UpdateHoldOffset()
+{
+    if(hold_lift_ <= 0.0f)
+        return;
+
+    auto attach = GetOwner()->GetComponent<ComponentAttachModel>();
+    if(!attach)
+        return;
+
+    // ずらす量は手のボーンの座標で指定するため、ワールドの真上をボーンの座標に直す
+    // (手の向きはモーションで変わるので毎フレーム計算する。各軸の長さ = ボーンのスケールの分も割り戻す)
+    const matrix hand    = attach->GetPutOnMatrix();
+    const float3 up      = {0.0f, hold_lift_, 0.0f};
+    auto         ToLocal = [&up](const float3& axis) { return (float)dot(up, axis) / std::max((float)dot(axis, axis), 1e-8f); };
+    attach->SetAttachOffset({ToLocal(hand._11_12_13), ToLocal(hand._21_22_23), ToLocal(hand._31_32_33)});
 }
 
 matrix ComponentGrabbable::CalcHeldBodyMatrix() const
@@ -507,6 +527,7 @@ void ComponentGrabbable::GUI()
             ImGui::DragFloat(u8"吹き飛ばす強さ", &knockback_power_, 1.0f, 0.0f, 1000.0f);
             ImGui::DragFloat(u8"浮かせる強さ", &knockback_up_, 1.0f, 0.0f, 1000.0f);
             ImGui::DragFloat(u8"投げる速さ倍率", &throw_speed_scale_, 0.01f, 0.0f, 5.0f);
+            ImGui::DragFloat(u8"持つ高さの補正", &hold_lift_, 0.1f, 0.0f, 30.0f);
             ImGui::DragFloat(u8"転がり回転", &roll_spin_, 0.01f, 0.0f, 2.0f);
             ImGui::DragFloat(u8"移動中しきい値", &move_speed_threshold_, 1.0f, 1.0f, 200.0f, "%.1f");
 
