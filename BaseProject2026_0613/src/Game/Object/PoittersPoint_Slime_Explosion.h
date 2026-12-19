@@ -22,9 +22,13 @@ public:
     //! @brief 更新
     void Update() override;
 
+    //! @brief エフェクトの大きさの倍率(生成した直後、最初の Update より前に設定する)
+    void SetEffectScale(float scale) { effect_scale_ = scale; }
+
 private:
-    float lifetime_ = 0.5f;     // オブジェクトを残す時間（秒）
-    bool  played_   = false;    // エフェクトを再生したか
+    float lifetime_     = 0.5f;     // オブジェクトを残す時間（秒）
+    float effect_scale_ = 1.0f;     // エフェクトの大きさの倍率
+    bool  played_       = false;    // エフェクトを再生したか
 };
 
 }    // namespace PoittersPoint

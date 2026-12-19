@@ -4,6 +4,7 @@
 //! @brief  アイテムスポナー(ドラゴン)コンポーネント
 //! @details アイテムの種類ごとにステージ上の上限数を決めておき、
 //!          場にある数が上限より少ない種類があれば、ドラゴンがステージ上のランダムな位置まで飛んで行って落とす。
+//!          岩とスライムは、小と大を別の種類として数える。
 //!          (岩・丸太は壊れないので上限まで置いたら増えない。スライムは爆発すると減るので補充される)
 //---------------------------------------------------------------------------
 #include <System/Scene.h>
@@ -16,11 +17,14 @@ USING_PTR(ComponentItemSpawner);
 
 enum class ItemType
 {
-    None,       //!< なし
-    Crate,      //!< 木箱(モデル到着までは岩で代用)
-    Slime,      //!< スライム
-    Missile,    //!< ミサイル(未実装)
-    Log,        //!< 丸太
+    None,          //!< なし
+    Crate,         //!< 木箱(未実装)
+    Rock,          //!< 岩(小)
+    RockLarge,     //!< 岩(大)
+    Slime,         //!< スライム(小)
+    SlimeLarge,    //!< スライム(大)
+    Missile,       //!< ミサイル(未実装)
+    Log,           //!< 丸太
 };
 
 class ComponentItemSpawner : public Component
@@ -73,15 +77,20 @@ private:
     //! @brief アイテムを落とす
     void DropItem(ItemType type, const float3& ground_pos);
 
+    //! @brief 予告の円の半径(大きいアイテムは円も大きくする)
+    float GetMarkerRadius(ItemType type) const;
+
     //! @brief 予告の色(アイテムの種類ごと)
     u32 GetMarkerColor(ItemType type) const;
 
 private:
     //! 種類ごとのステージ上の上限数(GUI / SetMaxCount で変更できる)
     std::vector<ItemRule> rules_ = {
-        {ItemType::Crate, u8"岩(木箱の代わり)", 4},
-        {  ItemType::Log,             u8"丸太", 2},
-        {ItemType::Slime,         u8"スライム", 3},
+        {      ItemType::Rock,       u8"岩(小)", 3},
+        { ItemType::RockLarge,       u8"岩(大)", 1},
+        {       ItemType::Log,         u8"丸太", 2},
+        {     ItemType::Slime, u8"スライム(小)", 2},
+        {ItemType::SlimeLarge, u8"スライム(大)", 1},
     };
 
     //! 今向かっている落下位置

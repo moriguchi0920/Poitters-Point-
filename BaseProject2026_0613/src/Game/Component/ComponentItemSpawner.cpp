@@ -108,15 +108,23 @@ void ComponentItemSpawner::Update()
 u32 ComponentItemSpawner::GetMarkerColor(ItemType type) const
 {
     switch(type) {
-    case ItemType::Crate:
+    case ItemType::Rock:
+    case ItemType::RockLarge:
         return GetColor(255, 230, 120);    // 岩: 黄色
     case ItemType::Log:
         return GetColor(255, 150, 60);    // 丸太: 橙色
     case ItemType::Slime:
+    case ItemType::SlimeLarge:
         return GetColor(255, 80, 80);    // スライム: 赤
     default:
         return GetColor(255, 255, 255);
     }
+}
+
+float ComponentItemSpawner::GetMarkerRadius(ItemType type) const
+{
+    const bool is_large = type == ItemType::RockLarge || type == ItemType::SlimeLarge;
+    return is_large ? marker_radius_ * 1.5f : marker_radius_;
 }
 
 void ComponentItemSpawner::Draw()
@@ -147,8 +155,8 @@ void ComponentItemSpawner::Draw()
     // 地面の円(内側をうっすら塗り、外周の輪を点滅させる)
     //-----------------------------------------------------------
     const int   segments = 32;
-    const float r_out    = marker_radius_;
-    const float r_in     = marker_radius_ * 0.8f;
+    const float r_out    = GetMarkerRadius(target_type_);
+    const float r_in     = r_out * 0.8f;
     for(int i = 0; i < segments; ++i) {
         float a0 = TAU * static_cast<float>(i) / segments;
         float a1 = TAU * static_cast<float>(i + 1) / segments;
@@ -222,17 +230,33 @@ void ComponentItemSpawner::FaceTo(const float3& move_dir)
     model->SetRotationToVectorWithLimit(mul(move_dir, rot), turn_speed_);
 }
 
+namespace {
+//! 指定の大きさの T か(T は GetSize を持つ投げ物)
+template <class T>
+bool IsItemOfSize(const ObjectPtr& obj, PoittersPoint::ItemSize size)
+{
+    auto item = std::dynamic_pointer_cast<T>(obj);
+    return item && item->GetSize() == size;
+}
+}    // namespace
+
 int ComponentItemSpawner::CountItems(ItemType type) const
 {
     int count = 0;
     for(auto& obj : Scene::Object::GetArray<Object>()) {
         bool match = false;
         switch(type) {
-        case ItemType::Crate:
-            match = std::dynamic_pointer_cast<PoittersPoint::Rock>(obj) != nullptr;
+        case ItemType::Rock:
+            match = IsItemOfSize<PoittersPoint::Rock>(obj, PoittersPoint::ItemSize::Small);
+            break;
+        case ItemType::RockLarge:
+            match = IsItemOfSize<PoittersPoint::Rock>(obj, PoittersPoint::ItemSize::Large);
             break;
         case ItemType::Slime:
-            match = std::dynamic_pointer_cast<PoittersPoint::Slime>(obj) != nullptr;
+            match = IsItemOfSize<PoittersPoint::Slime>(obj, PoittersPoint::ItemSize::Small);
+            break;
+        case ItemType::SlimeLarge:
+            match = IsItemOfSize<PoittersPoint::Slime>(obj, PoittersPoint::ItemSize::Large);
             break;
         case ItemType::Log:
             match = std::dynamic_pointer_cast<PoittersPoint::Log>(obj) != nullptr;
@@ -330,10 +354,14 @@ ObjectPtr ComponentItemSpawner::CreateItemInstance(ItemType type)
     /* クラス完成時にコメント解除
     case ItemType::Crate: return Scene::Object::Create<PoittersPoint::Crate>();
     */
-    case ItemType::Crate:
-        return Scene::Object::Create<PoittersPoint::Rock>();
+    case ItemType::Rock:
+        return PoittersPoint::Rock::Spawn(PoittersPoint::ItemSize::Small);
+    case ItemType::RockLarge:
+        return PoittersPoint::Rock::Spawn(PoittersPoint::ItemSize::Large);
     case ItemType::Slime:
-        return Scene::Object::Create<PoittersPoint::Slime>();
+        return PoittersPoint::Slime::Spawn(PoittersPoint::ItemSize::Small);
+    case ItemType::SlimeLarge:
+        return PoittersPoint::Slime::Spawn(PoittersPoint::ItemSize::Large);
     case ItemType::Log:
         return Scene::Object::Create<PoittersPoint::Log>();
     default:
