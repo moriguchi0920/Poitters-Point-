@@ -1,0 +1,7 @@
+out/
+xtool.log
+xtool/*.exe
+xtool/*.obj
+xtool/build.log
+__pycache__/
+Log.txt
