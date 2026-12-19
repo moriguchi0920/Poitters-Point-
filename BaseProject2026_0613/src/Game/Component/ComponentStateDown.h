@@ -43,6 +43,7 @@ private:
     bool   is_held_       = false;
     bool   is_eliminated_ = false;    //!< 脱落して起き上がらない
     bool   finished_      = false;
+    bool   landed_        = false;    //!< 地面に落ちた(土煙を出した)
     float  air_time_      = 0.0f;    //!< 吹き飛んでからの時間
     float  lying_time_    = 0.0f;    //!< 着地して倒れている時間
     float  tilt_          = 0.0f;    //!< 現在のモデルの傾き(度)

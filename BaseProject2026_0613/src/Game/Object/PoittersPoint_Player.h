@@ -132,6 +132,18 @@ private:
     //! (HPが0になった時点で ComponentStateMachine がダウンさせ、操作は効かなくなっている)
     void UpdateDead();
 
+    //! @brief 必殺ゲージが満タンの間、足元にキャラクターの色のオーラを出す
+    void UpdateGaugeAura();
+
+    //! @brief キャラクターごとのオーラの色(0〜255)
+    int4 GetAuraColor() const;
+
+    // 必殺ゲージ満タンのオーラ(出ていなければ nullptr)
+    ObjectPtr gauge_aura_;
+
+    // 体の中心の高さ(足元から。エフェクトを出す位置)
+    static constexpr float BODY_HEIGHT = 11.0f;
+
     //! @brief 脱落処理を始める
     //! 操作/CPUのステートマシンとステートを外し、持ち物を手放してComponentStateDeadを付ける
     void StartDead();

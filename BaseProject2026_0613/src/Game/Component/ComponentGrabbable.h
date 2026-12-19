@@ -48,6 +48,9 @@ public:
     const float& GetLiftTime() const { return lift_time_; }
 
     void  SetDamage(float damage) { damage_ = damage; }
+
+    //! @brief このダメージ以上の物は「重い物」として大きなヒットエフェクトを出す
+    static constexpr float HEAVY_HIT_DAMAGE = 30.0f;
     float GetDamage() const { return damage_; }
 
     //! @brief 当たった相手を吹き飛ばす強さ(水平速度 単位/秒)
