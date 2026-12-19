@@ -23,8 +23,8 @@ public:
     void Update() override;
 
 private:
-    float lifetime_ = 0.5f;    // オブジェクトを残す時間（秒）
-    bool  played_   = false;   // エフェクトを再生したか
+    float lifetime_ = 0.5f;     // オブジェクトを残す時間（秒）
+    bool  played_   = false;    // エフェクトを再生したか
 };
 
 }    // namespace PoittersPoint

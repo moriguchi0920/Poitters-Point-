@@ -171,11 +171,11 @@ protected:
     //! @brief 物を持つ手のボーン名(キャラクターのモデルごとに違う)
     std::string_view GetHandBoneName() const;
 
-    ObjectWeakPtr grab_candidate_;               //!< 視線内の掴み候補
-    ObjectWeakPtr grabbing_object_ptr_;          //!< 持ち上げ中/持っている物
-    bool          can_throw_      = false;       //!< 手に持ち終わって投げられる
-    float         dodge_cooldown_ = 0.0f;        //!< 回避のクールダウンの残り時間(回避が終わってから減る)
-    bool          special_started_ = false;      //!< 必殺技を発動して、まだ FinishSpecial で終わりを伝えていない
+    ObjectWeakPtr grab_candidate_;             //!< 視線内の掴み候補
+    ObjectWeakPtr grabbing_object_ptr_;        //!< 持ち上げ中/持っている物
+    bool          can_throw_       = false;    //!< 手に持ち終わって投げられる
+    float         dodge_cooldown_  = 0.0f;     //!< 回避のクールダウンの残り時間(回避が終わってから減る)
+    bool          special_started_ = false;    //!< 必殺技を発動して、まだ FinishSpecial で終わりを伝えていない
 
 private:
     //--------------------------------------------------------------------

@@ -103,8 +103,12 @@ void ComponentStateDown::UpdateAnimation(ComponentModel* model, bool want_getup)
     }
 
     // 起き上がりのアニメーションが終わったら終了
-    if(model->GetPlayAnimationName() == "getup" && !model->IsPlaying())
+    // (GetPlayAnimationName は再生が終わると空文字を返すため名前では判定しない。ここに来るのは getup を再生した後だけ)
+    if(!finished_ && !model->IsPlaying()) {
         finished_ = true;
+        // 起き上がった(この後しばらく無敵)
+        PoittersPoint::Vfx::Play(PoittersPoint::Vfx::Id::Recover, GetOwner()->GetTranslate());
+    }
 }
 
 void ComponentStateDown::Exit()

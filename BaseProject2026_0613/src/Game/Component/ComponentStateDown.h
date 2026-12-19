@@ -46,21 +46,21 @@ private:
     //! @brief アニメーションの段階
     enum class AnimPhase
     {
-        Falling,    //!< 倒れていく〜倒れたまま
-        GettingUp,  //!< 起き上がり中
+        Falling,      //!< 倒れていく〜倒れたまま
+        GettingUp,    //!< 起き上がり中
     };
 
-    bool   is_held_       = false;
-    bool   is_eliminated_ = false;    //!< 脱落して起き上がらない
-    bool   finished_      = false;
-    bool   landed_        = false;    //!< 地面に落ちた(土煙を出した)
-    float  air_time_      = 0.0f;    //!< 吹き飛んでからの時間
-    float  lying_time_    = 0.0f;    //!< 着地して倒れている時間
-    float  tilt_          = 0.0f;    //!< 現在のモデルの傾き(度)
-    bool   has_base_      = false;
-    bool   use_animation_ = false;    //!< down / getup のアニメーションで倒れる(無ければ傾けるだけ)
-    AnimPhase anim_phase_ = AnimPhase::Falling;
-    matrix base_matrix_   = matrix::identity();    //!< 倒す前のモデル行列
+    bool      is_held_       = false;
+    bool      is_eliminated_ = false;    //!< 脱落して起き上がらない
+    bool      finished_      = false;
+    bool      landed_        = false;    //!< 地面に落ちた(土煙を出した)
+    float     air_time_      = 0.0f;     //!< 吹き飛んでからの時間
+    float     lying_time_    = 0.0f;     //!< 着地して倒れている時間
+    float     tilt_          = 0.0f;     //!< 現在のモデルの傾き(度)
+    bool      has_base_      = false;
+    bool      use_animation_ = false;    //!< down / getup のアニメーションで倒れる(無ければ傾けるだけ)
+    AnimPhase anim_phase_    = AnimPhase::Falling;
+    matrix    base_matrix_   = matrix::identity();    //!< 倒す前のモデル行列
 
     float down_time_    = 1.2f;      //!< 着地後に倒れている時間
     float tilt_speed_   = 450.0f;    //!< 倒れる/起き上がる速さ(度/秒)

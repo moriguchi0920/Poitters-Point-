@@ -1,4 +1,4 @@
-#include <Game/Component/ComponentCPUState.h>
+﻿#include <Game/Component/ComponentCPUState.h>
 #include <Game/Component/ComponentStateTargetWalk.h>
 #include <Game/Component/ComponentStateGrab.h>
 #include <Game/Component/ComponentStateThrow.h>
@@ -1052,9 +1052,9 @@ ObjectPtr ComponentCPUState::GetIncomingProjectile(float3& out_dir) const
 
         // 進む向きは「投げた人→物」とみなす(投げた物はほぼまっすぐ飛ぶため)
         float3 obj_pos = obj->GetTranslate();
-        float3 to_obj = obj_pos - thrower->GetTranslate();
-        float  dx     = to_obj.x;
-        float  dz     = to_obj.z;
+        float3 to_obj  = obj_pos - thrower->GetTranslate();
+        float  dx      = to_obj.x;
+        float  dz      = to_obj.z;
         if(dx * dx + dz * dz < 0.0001f) {
             continue;
         }

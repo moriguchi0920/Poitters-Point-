@@ -210,11 +210,10 @@ void ComponentGrabbable::HitTarget(Object* target)
         return;
 
     // 当たった場所(投げ物と相手の間、相手の胸の高さ)にエフェクト。重い物(丸太など)は大きく、画面も揺らす
-    const bool   heavy = damage_ >= HEAVY_HIT_DAMAGE;
-    float3       point = (GetOwner()->GetTranslate() + target->GetTranslate()) * 0.5f;
-    point.y            = target->GetTranslate().y + 12.0f;
-    PoittersPoint::Vfx::Play(heavy ? PoittersPoint::Vfx::Id::HitLog : PoittersPoint::Vfx::Id::HitRock, point,
-                             PoittersPoint::Vfx::YawFromDirection(dir));
+    const bool heavy = damage_ >= HEAVY_HIT_DAMAGE;
+    float3     point = (GetOwner()->GetTranslate() + target->GetTranslate()) * 0.5f;
+    point.y          = target->GetTranslate().y + 12.0f;
+    PoittersPoint::Vfx::Play(heavy ? PoittersPoint::Vfx::Id::HitLog : PoittersPoint::Vfx::Id::HitRock, point, PoittersPoint::Vfx::YawFromDirection(dir));
     PoittersPoint::Camera::Shake(heavy ? 0.3f : 0.15f, heavy ? 3.0f : 1.5f);
 }
 

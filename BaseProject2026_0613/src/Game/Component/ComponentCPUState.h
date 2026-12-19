@@ -113,14 +113,14 @@ private:
         float arena_radius = 95.0f;    //!< うろうろ・避ける時にこの半径の外へ出ないようにする(ステージ半径は約120)
 
         // 掴む
-        float grab_reach            = 12.0f;     //!< 手が届くとみなす距離
-        float grab_search_range     = 150.0f;    //!< この距離以内の物を拾いに行く
-        float grab_character_range  = 60.0f;     //!< この距離以内のキャラクターを掴みに行く(動き回って追いつきにくいため短め)
+        float grab_reach           = 12.0f;     //!< 手が届くとみなす距離
+        float grab_search_range    = 150.0f;    //!< この距離以内の物を拾いに行く
+        float grab_character_range = 60.0f;     //!< この距離以内のキャラクターを掴みに行く(動き回って追いつきにくいため短め)
 
         // 投げる
-        float aim_angle           = 25.0f;    //!< 投げる前に相手の方向をどれだけ正確に向くか
-        float throw_away_aim      = 30.0f;    //!< 投げる相手がいない時、ステージの中央をこの角度以内に向いたら投げる
-        float throw_away_timeout  = 1.5f;     //!< 投げる相手がいない時、中央を向けなくてもこの時間で投げる
+        float aim_angle          = 25.0f;    //!< 投げる前に相手の方向をどれだけ正確に向くか
+        float throw_away_aim     = 30.0f;    //!< 投げる相手がいない時、ステージの中央をこの角度以内に向いたら投げる
+        float throw_away_timeout = 1.5f;     //!< 投げる相手がいない時、中央を向けなくてもこの時間で投げる
 
         // 狙われた時に避ける(物を持ってこちらを向いている相手)
         float threat_distance       = 40.0f;    //!< この距離以内の相手を脅威とみなす
@@ -284,10 +284,10 @@ private:
     float evasion_jump_cooldown_timer_ = 0.0f;    //!< 回避ジャンプの残りクールダウン(秒)
 
     // 飛んでくる物の回避
-    float         projectile_check_timer_ = 0.0f;    //!< 飛んでくる物を次に調べるまでの時間(秒)
-    ObjectWeakPtr reacted_projectile_;               //!< 抽選済みの飛んでくる物(同じ物で何度も抽選しない)
-    bool          dodge_pending_   = false;          //!< 飛び込む予定がある(反応の遅れを待っている)
-    float         dodge_pending_timer_ = 0.0f;       //!< 飛び込むまでの残り時間(秒)
+    float         projectile_check_timer_ = 0.0f;               //!< 飛んでくる物を次に調べるまでの時間(秒)
+    ObjectWeakPtr reacted_projectile_;                          //!< 抽選済みの飛んでくる物(同じ物で何度も抽選しない)
+    bool          dodge_pending_       = false;                 //!< 飛び込む予定がある(反応の遅れを待っている)
+    float         dodge_pending_timer_ = 0.0f;                  //!< 飛び込むまでの残り時間(秒)
     float3        dodge_pending_dir_   = {0.0f, 0.0f, 0.0f};    //!< 飛び込む方向
 
     float special_check_timer_ = 0.0f;    //!< 必殺技を使うかを次に抽選するまでの時間(秒)

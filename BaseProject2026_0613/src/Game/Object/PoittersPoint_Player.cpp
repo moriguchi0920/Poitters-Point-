@@ -237,8 +237,8 @@ void Player::UpdateInvincible()
 
 void Player::UpdateGaugeAura()
 {
-    auto gauge = GetComponent<ComponentMagicPoint>();
-    const bool show = !is_dead_ && gauge && gauge->IsFull();
+    auto       gauge = GetComponent<ComponentMagicPoint>();
+    const bool show  = !is_dead_ && gauge && gauge->IsFull();
 
     if(!show) {
         if(gauge_aura_) {
