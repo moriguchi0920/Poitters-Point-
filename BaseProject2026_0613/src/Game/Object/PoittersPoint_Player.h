@@ -81,6 +81,24 @@ public:
     //! @brief 最後に「きあいのハチマキ」で耐えてからの時間(秒。耐えたことが無ければ大きい値)
     //! HUD の「こらえた!」の表示に使う
     float GetTimeSinceEndure() const { return time_since_endure_; }
+
+    //! @brief 無敵か
+    //! @details 起き上がった後の一定時間(StartInvincible)と、倒れている間(脱落していない時)は無敵。
+    //!          無敵の間は攻撃が当たらず(ApplyHit が TakeHit を呼ばない)、掴まれもしない
+    bool IsInvincible() const override;
+
+    //! @brief 無敵時間を始める(残りの方が長ければそのまま)
+    //! @param seconds 無敵の秒数
+    void StartInvincible(float seconds);
+
+    //! @brief 無敵時間をすぐに終わらせる(無敵の間に物を投げた時など)
+    void EndInvincible();
+
+    //! @brief 起き上がった後の無敵時間の残り(秒)
+    float GetInvincibleTime() const { return invincible_time_; }
+
+    //! @brief 起き上がった後の無敵時間(秒)
+    static constexpr float INVINCIBLE_AFTER_RECOVER = 1.5f;
     //@}
 
     //! @brief 生存しているか(脱落処理が始まったらfalse)
@@ -135,6 +153,16 @@ private:
 
     // 最後に「きあいのハチマキ」で耐えてからの時間(秒)
     float time_since_endure_ = 999.0f;
+
+    //! @brief 無敵時間を減らし、無敵の間はモデルを点滅させる
+    void UpdateInvincible();
+
+    // 起き上がった後の無敵時間の残り(秒)
+    float invincible_time_ = 0.0f;
+    // 点滅用の経過時間(秒)
+    float blink_timer_ = 0.0f;
+    // 倒れている間も無敵にするか(GUI で切り替えて確認できる)
+    bool invincible_while_down_ = true;
 
     // 参加枠(SetEntry で設定する)
     int         slot_ = -1;

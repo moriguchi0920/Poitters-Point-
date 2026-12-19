@@ -237,7 +237,9 @@ bool ComponentGrabbable::CanBeGrabbed() const
 
     auto owner = GetOwner();
 
-    // キャラクター：モーション中・物を持っている・空中は掴めない
+    // キャラクター：無敵・モーション中・物を持っている・空中は掴めない
+    if(auto receiver = dynamic_cast<const PoittersPoint::IHitReceiver*>(owner); receiver && receiver->IsInvincible())
+        return false;
     if(auto state_machine = owner->GetComponent<ComponentStateMachine>()) {
         if(state_machine->IsBusy())
             return false;

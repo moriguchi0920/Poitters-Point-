@@ -24,6 +24,10 @@ namespace PoittersPoint {
 inline bool ApplyHit(Object& target, float damage, const float3& knock, Object* attacker)
 {
     if(auto receiver = dynamic_cast<IHitReceiver*>(&target)) {
+        // 無敵の相手には何も起きない(ダメージ・吹き飛び・必殺ゲージのすべて)
+        if(receiver->IsInvincible()) {
+            return false;
+        }
         receiver->TakeHit(damage, knock, attacker);
         return true;
     }
